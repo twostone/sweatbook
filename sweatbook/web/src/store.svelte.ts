@@ -9,7 +9,8 @@ import type { PlanTarget } from "./logic/plan-edit";
 import type { Me, SessionSummary, SessionTree, SetInput, SetLog } from "./types";
 
 // Where the "add exercise" sheet puts the exercise it is given.
-export type AddTarget = { sessionId: string; blockId: string | null; openAfter: boolean }; // blockId null = new block
+// blockId null = new block; replace = the block exercise the pick takes the place of (only without sets)
+export type AddTarget = { sessionId: string; blockId: string | null; openAfter: boolean; replace?: string };
 
 export type SheetState =
   | { kind: "none" }

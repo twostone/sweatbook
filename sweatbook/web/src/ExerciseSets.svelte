@@ -76,6 +76,7 @@
 {#if be.planned}
   <div class="soll" class:tile={!compact}>
     <span class="label">Soll{be.planned.label ? ` · ${be.planned.label}` : ""}</span>
+    {#if be.planned.exercise && be.planned.exercise.id !== be.exercise.id}<span class="muted progress">statt {be.planned.exercise.name}</span>{/if}
     <span class="num-text">{formatPlanLine(be.planned)}</span>
     <span class="muted progress">{setProgress(be.planned, be.sets.length)}{be.planned.rest ? ` · Pause ${be.planned.rest}` : ""}</span>
     {#if be.planned.note}<span class="muted progress">„{be.planned.note}“</span>{/if}

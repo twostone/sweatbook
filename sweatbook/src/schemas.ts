@@ -62,7 +62,7 @@ export const sessionPatch = z.object({
 });
 export const page = z.object({ before: isoTime.optional(), limit: z.coerce.number().int().min(1).max(100).optional() });
 export const exerciseRef = z.object({ exercise_id: id });
-export const blockExercisePatch = z.object({ note: optionalText(1000) });
+export const blockExercisePatch = z.object({ note: optionalText(1000), exercise_id: id.optional() });
 
 // Plan: a range is [min, max] (a fixed number is [n, n]). Which targets an exercise may have is checked in data/programs.ts.
 export const MAX_TARGET = 100_000;

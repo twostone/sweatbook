@@ -3,12 +3,13 @@
   import Sheet from "./Sheet.svelte";
   import Icon from "./Icon.svelte";
   import * as api from "./api";
+  import { dropDraft } from "./drafts";
   import { formatShortDate } from "./logic/format";
   import { navigate, paths, replace } from "./router.svelte";
   import { app, changeSession, closeSheet, closeSheetThen, guard, rememberSheet, type SheetState } from "./store.svelte";
   import type { Exercise } from "./types";
 
-  // Picks an exercise from the catalog for a new block or an existing one (superset). Creates nothing: a missing
+  // Picks an exercise from the catalog for a new block, an existing one (superset) or in place of one. Creates nothing: a missing
   // exercise is made on its own page ("Übung anlegen"), which comes back here with it shown first.
   let { sheet }: { sheet: Extract<SheetState, { kind: "add-exercise" }> } = $props();
 
@@ -25,6 +26,7 @@
   const SEARCH_DELAY_MS = 150;
   const target = untrack(() => sheet.target);
   const block = $derived(target.blockId ? app.session?.blocks.find((b) => b.id === target.blockId) : undefined);
+  const replaced = $derived(target.replace ? block?.exercises.find((e) => e.id === target.replace) : undefined);
 
   // The search runs on the server (names and aliases); typing is debounced, and an answer that arrives after a newer
   // search started is dropped.
@@ -57,9 +59,16 @@
   async function pick(e: Exercise) {
     if (busy) return;
     busy = true;
-    const ok = await changeSession(() => (target.blockId ? api.addExerciseToBlock(target.blockId, e.id) : api.addBlock(target.sessionId, e.id)));
+    const ok = await changeSession(() =>
+      target.replace
+        ? api.updateBlockExercise(target.replace, { exercise_id: e.id })
+        : target.blockId
+          ? api.addExerciseToBlock(target.blockId, e.id)
+          : api.addBlock(target.sessionId, e.id),
+    );
     busy = false;
     if (!ok) return;
+    if (replaced) dropDraft(replaced); // its stored "next set" row belonged to the old exercise
     app.created = null;
     const added = app.session!.blocks.at(-1)!;
     // From the last block's page: on to the new block as its sibling, so "back" still leads to the overview.
@@ -74,8 +83,10 @@
   }
 </script>
 
-<Sheet title={block ? "Zum Supersatz" : "Übung hinzufügen"}>
-  {#if block}
+<Sheet title={target.replace ? "Übung ersetzen" : block ? "Zum Supersatz" : "Übung hinzufügen"}>
+  {#if replaced}
+    <p class="muted target">Ersetzt: {replaced.exercise.name}</p>
+  {:else if block}
     <p class="muted target">Kommt dazu zu: {block.exercises.map((e) => e.exercise.name).join(" + ")}</p>
   {/if}
   <div class="search">

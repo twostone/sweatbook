@@ -9,7 +9,7 @@
   import { goUp, paths, replace } from "./router.svelte";
   import { app, changeSession, finishSession, openSheet } from "./store.svelte";
   import * as api from "./api";
-  import type { SessionTree, SetInput } from "./types";
+  import type { SessionExercise, SessionTree, SetInput } from "./types";
 
   // One block of the session: a single exercise, or a superset with its exercises as cards (A1, A2, …).
   let { session, blockId }: { session: SessionTree; blockId: string } = $props();
@@ -22,7 +22,9 @@
   const due = $derived(block ? nextInRound(block.exercises) : 0);
 
   // Drafts of all exercises live here, so "+ Runde" can send them together.
+  // One draft per exercise in its place: replacing the exercise (same block exercise id) starts a fresh row.
   let drafts = $state<Record<string, DraftRow>>({});
+  const draftKey = (be: SessionExercise) => `${be.id}:${be.exercise.id}`;
   let busy = $state(false);
 
   const tag = (i: number) => `A${i + 1}`;
@@ -31,7 +33,7 @@
     if (!block || busy) return;
     const sets: (SetInput & { block_exercise_id: string })[] = [];
     for (const [i, be] of block.exercises.entries()) {
-      const input = draftInput(drafts[be.id]!, be.exercise.fields);
+      const input = draftInput(drafts[draftKey(be)]!, be.exercise.fields);
       if (!input.ok) {
         app.error = `${tag(i)}: ${fieldName(input.field)} fehlt oder stimmt nicht.`;
         return;
@@ -39,11 +41,11 @@
       sets.push({ ...input.set, block_exercise_id: be.id });
     }
     busy = true;
-    for (const be of block.exercises) keepDraft(be, $state.snapshot(drafts[be.id]!)); // survive a failed send
+    for (const be of block.exercises) keepDraft(be, $state.snapshot(drafts[draftKey(be)]!)); // survive a failed send
     if (await changeSession(() => api.addRound(block.id, sets))) {
       for (const be of app.session!.blocks[index]!.exercises) {
         dropDraft(be);
-        drafts[be.id] = freshDraft(be);
+        drafts[draftKey(be)] = freshDraft(be);
       }
     }
     busy = false;
@@ -68,14 +70,14 @@
     <main>
       {#if superset}
         <h1 class="display page-title">Supersatz</h1>
-        {#each block.exercises as be, i (be.id)}
+        {#each block.exercises as be, i (draftKey(be))}
           <section class="card exercise" aria-labelledby="ex-{be.id}">
             <div class="ex-head">
               <span class="tag">{tag(i)}</span>
               <h2 id="ex-{be.id}" class="display">{be.exercise.name}</h2>
             </div>
             <ExerciseNote {be} label="{tag(i)} {be.exercise.name}" />
-            <ExerciseSets {be} tag={tag(i)} bind:draft={drafts[be.id]} highlight={i === due} compact />
+            <ExerciseSets {be} tag={tag(i)} bind:draft={drafts[draftKey(be)]} highlight={i === due} compact />
           </section>
         {/each}
         <button type="button" class="btn strong round" disabled={busy} onclick={addRound}>
@@ -85,7 +87,9 @@
         {@const be = block.exercises[0]!}
         <h1 class="display page-title big">{be.exercise.name}</h1>
         <ExerciseNote {be} label={be.exercise.name} />
-        <ExerciseSets {be} bind:draft={drafts[be.id]} />
+        {#key draftKey(be)}
+          <ExerciseSets {be} bind:draft={drafts[draftKey(be)]} />
+        {/key}
       {/if}
     </main>
 

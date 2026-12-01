@@ -227,6 +227,9 @@ test("mcp: every tool declares an output schema and described inputs; program vi
   assert.equal(started.exercises[0].planned, "3×5–8 @ 97.5 kg (70 % of Kniebeuge); rest 2 min");
   const today = (await call(t, "get_today")).data;
   assert.equal(today.open_session.id, started.id);
+  await call(t, "create_exercise", { name: "Beinpresse", fields: ["weight", "reps"] });
+  const replaced = (await call(t, "update_block_exercise", { block_exercise_id: started.exercises[0].block_exercise_id, exercise: "Beinpresse", note: "Rack belegt" })).data;
+  assert.deepEqual([replaced.exercises[0].name, replaced.exercises[0].planned], ["Beinpresse", "3×5–8; rest 2 min"]);
   const bad = await call(t, "add_plan_item", { planned_session_id: plannedId, exercise: "Kniebeuge", reps: [8, 5] });
   assert.equal(bad.isError, true);
 });

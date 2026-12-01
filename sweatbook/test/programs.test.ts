@@ -120,6 +120,38 @@ test("test line: the best set becomes the test value, follows changes, and goes 
   assert.deepEqual((await call("GET", `/api/exercises/${h.id}/tests`)).json, []);
 });
 
+test("replace: a planned exercise swapped in the session keeps its targets but not the load or the test", async () => {
+  const { call } = setup();
+  const { b, h, a } = await plan(call);
+  const row = (await call("POST", "/api/exercises", { name: "Rudern am Kabel", fields: ["weight", "reps"] })).json;
+  const hold = (await call("POST", "/api/exercises", { name: "Farmer's Hold", fields: ["weight", "duration"] })).json;
+  const session = (await call("POST", `/api/planned-sessions/${a.id}/start`, { started_at: "2026-09-02T10:00:00Z" })).json;
+  const [pct, , test] = session.blocks.map((block: any) => block.exercises[0]);
+
+  let res = await call("PATCH", `/api/block-exercises/${pct.id}`, { exercise_id: row.id, note: "Bank belegt" });
+  let be = res.json.blocks[0].exercises[0];
+  assert.deepEqual([be.exercise.name, be.note, be.planned.exercise.name], ["Rudern am Kabel", "Bank belegt", "Bankziehen"]);
+  assert.deepEqual([be.planned.sets, be.planned.reps, be.planned.weight_kg, be.planned.load_pct, be.planned.load_ref], [[4, 4], [3, 5], null, null, null]);
+  // back to the planned exercise: the load is there again
+  be = (await call("PATCH", `/api/block-exercises/${pct.id}`, { exercise_id: b.id })).json.blocks[0].exercises[0];
+  assert.equal(be.planned.weight_kg, 97.5);
+
+  // a replaced test line produces no test value
+  be = (await call("PATCH", `/api/block-exercises/${test.id}`, { exercise_id: hold.id })).json.blocks[2].exercises[0];
+  assert.equal(be.planned.test_kind, null);
+  await call("POST", `/api/block-exercises/${test.id}/sets`, { sets: [{ duration_s: 60 }] });
+  assert.deepEqual((await call("GET", `/api/exercises/${hold.id}/tests`)).json, []);
+  assert.deepEqual((await call("GET", `/api/exercises/${h.id}/tests`)).json, []);
+
+  // only without sets, never archived, never twice in a block, never someone else's
+  assert.equal((await call("PATCH", `/api/block-exercises/${test.id}`, { exercise_id: h.id })).status, 409);
+  await call("PATCH", `/api/exercises/${row.id}`, { archived: true });
+  assert.equal((await call("PATCH", `/api/block-exercises/${pct.id}`, { exercise_id: row.id })).status, 409);
+  await call("POST", `/api/blocks/${session.blocks[0].id}/exercises`, { exercise_id: hold.id });
+  assert.equal((await call("PATCH", `/api/block-exercises/${pct.id}`, { exercise_id: hold.id })).status, 409);
+  assert.equal((await call("PATCH", `/api/block-exercises/${pct.id}`, { exercise_id: crypto.randomUUID() })).status, 404);
+});
+
 test("test line with a 1RM: the heaviest set counts and moves the weights of the plan", async () => {
   const { call } = setup();
   const { b, program, bSession } = await plan(call);

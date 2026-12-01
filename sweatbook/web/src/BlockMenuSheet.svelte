@@ -5,7 +5,7 @@
   import { changeSession, closeSheet, closeSheetThen, openSheet } from "./store.svelte";
   import type { SessionTree } from "./types";
 
-  // The "…" menu of a block: make it a superset, take an exercise out, remove the block.
+  // The "…" menu of a block: make it a superset, replace or take out an exercise, remove the block.
   let { session, blockId }: { session: SessionTree; blockId: string } = $props();
 
   const block = $derived(session.blocks.find((b) => b.id === blockId));
@@ -13,6 +13,10 @@
   const setCount = $derived(block?.exercises.reduce((n, e) => n + e.sets.length, 0) ?? 0);
 
   const addToBlock = () => openSheet({ kind: "add-exercise", target: { sessionId: session.id, blockId, openAfter: false }, query: "" });
+  // Only without sets (server rule): they were done with the old exercise.
+  const replaceable = $derived(block?.exercises.filter((e) => e.sets.length === 0) ?? []);
+  const replaceExercise = (blockExerciseId: string) =>
+    openSheet({ kind: "add-exercise", target: { sessionId: session.id, blockId, openAfter: false, replace: blockExerciseId }, query: "" });
 
   // Taking out the last exercise removes the block (server rule), so the page goes back to the overview then.
   async function removeExercise(blockExerciseId: string) {
@@ -31,6 +35,9 @@
   {#if block}
     <div class="actions">
       <button type="button" class="btn" onclick={addToBlock}>{block.type === "superset" ? "Übung zum Supersatz" : "Zu Supersatz machen"}</button>
+      {#each replaceable as be (be.id)}
+        <button type="button" class="btn" onclick={() => replaceExercise(be.id)}>{block.type === "superset" ? `${be.exercise.name} ersetzen` : "Übung ersetzen"}</button>
+      {/each}
       {#if block.type === "superset"}
         {#each block.exercises as be, i (be.id)}
           <button type="button" class="btn" onclick={() => removeExercise(be.id)}>A{i + 1} {be.exercise.name} entfernen</button>

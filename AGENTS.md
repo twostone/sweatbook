@@ -127,6 +127,12 @@ set_log         Satz: weight_kg (null = Körpergewicht), reps, duration_s, dista
 - **Abschnitte:** Ein Abschnitt hat nur Namen und Notiz; seine Reihenfolge folgt der Wochennummer, die Wochen eines Abschnitts müssen nicht
   zusammenhängen (die Oberfläche zeigt benachbarte Wochen als Cluster). Ein Abschnitt ohne Wochen verschwindet mit seiner letzten
   Woche (`pruneEmptyPhases`). `program_week.phase` (Text, vor Migration 5) wird nicht mehr gelesen und fällt in einer späteren Migration weg.
+- **Übung ersetzen** (z. B. Gerät belegt): `PATCH /api/block-exercises/:id` mit `exercise_id`, nur solange sie keine Sätze hat
+  (409), sonst dieselben Regeln wie beim Hinzufügen (archiviert, schon im Block = 409). Nur die Session ändert sich, der Plan nicht;
+  `planned_item_id` bleibt. „Ersetzt“ wird nicht gespeichert, sondern abgeleitet (Übung ≠ Übung der Planzeile): `planned` behält
+  die Ziele, Last, Gewicht und `test_kind` fallen weg (gelten der Planübung), `syncSessionTest` legt keinen Testwert an.
+  Zurücktauschen stellt alles wieder her. Die Oberfläche bietet es im Block-Menü an und zeigt „statt …“ in der Soll-Kachel; die
+  Satzzeile hängt an Block-Eintrag und Übung (`draftKey` in `BlockView`), damit kein Gewicht der alten Übung stehen bleibt.
 - **Testwerte aus dem Training:** Hat die Planzeile eines Block-Eintrags `test_kind`, hält `syncSessionTest`
   (`data/tests.ts`) nach jeder Änderung seiner Sätze einen Testwert aktuell (1RM: schwerster Satz; Bestleistung: meiste
   Wdh., dann Strecke, dann Zeit). Er steht in `planned.test` der Session; „Rückgängig“ = `DELETE /api/tests/:id`.
@@ -170,7 +176,7 @@ Gespeichertem). Optionale Textfelder: `""` und `null` löschen, fehlt das Feld, 
 | `POST /api/sessions/:id/blocks` | neuer Block mit einer Übung |
 | `PUT /api/sessions/:id/block-order` | Reihenfolge (alle Block-IDs genau einmal) |
 | `POST /api/blocks/:id/exercises` | Übung dazu -> Supersatz |
-| `PATCH /api/block-exercises/:id` | Notiz der Übung in dieser Session (`note`) |
+| `PATCH /api/block-exercises/:id` | Notiz der Übung in dieser Session (`note`); `exercise_id` ersetzt die Übung (nur ohne Sätze) |
 | `POST /api/blocks/:id/rounds` | ein Satz je Übung des Blocks |
 | `DELETE /api/blocks/:id`, `DELETE /api/block-exercises/:id` | Block bzw. Übung aus dem Block entfernen |
 | `POST /api/block-exercises/:id/sets` | 1–20 Sätze (Schnelleingabe „3×5@100“ parst der Client; nur bei Übungen mit genau einem Feld aus Wdh., Strecke, Zeit) |

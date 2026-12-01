@@ -305,10 +305,17 @@ export function createMcpServer(db: Db, who: { userId: string; scope: TokenScope
   tool("delete_block", "Remove a block with its sets.", { block_id: m.uuid("block") }, m.sessionView, (a) => v.sessionView(deleteBlock(db, uid, a.block_id)), destroy);
   tool(
     "update_block_exercise",
-    "Set the note of an exercise within this training only.",
-    { block_exercise_id: m.uuid("exercise within the block"), note: m.noteText(1000, "Note") },
+    "Change an exercise within this training only: its note, or replace it with another exercise (e.g. the machine is taken). Replacing works only while it has no sets; the plan targets stay, the planned weight and test are dropped. Leave out what stays.",
+    {
+      block_exercise_id: m.uuid("exercise within the block"),
+      exercise: m.exerciseRef.optional().describe("The exercise that replaces it"),
+      note: m.noteText(1000, "Note").optional(),
+    },
     m.sessionView,
-    (a) => v.sessionView(updateBlockExercise(db, uid, a.block_exercise_id, s.blockExercisePatch.parse({ note: a.note }))),
+    (a) =>
+      v.sessionView(
+        updateBlockExercise(db, uid, a.block_exercise_id, s.blockExercisePatch.parse({ note: a.note, exercise_id: a.exercise === undefined ? undefined : exercise(a.exercise).id })),
+      ),
     write,
   );
   tool("remove_block_exercise", "Remove an exercise from its block (the last one takes the block with it).", { block_exercise_id: m.uuid("exercise within the block") }, m.sessionView, (a) =>

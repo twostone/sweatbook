@@ -97,11 +97,23 @@ export function removeBlockExercise(db: Db, userId: string, blockExerciseId: str
   return getSession(db, userId, owner.session_id);
 }
 
-// Fields left out stay; null clears the note.
-export function updateBlockExercise(db: Db, userId: string, blockExerciseId: string, patch: { note?: string | null }): SessionTree {
+// Fields left out stay; null clears the note. A new exercise_id replaces the exercise (e.g. the machine is taken); the
+// plan line stays, so the session keeps its targets. Only without sets: they were done with the old exercise.
+export function updateBlockExercise(db: Db, userId: string, blockExerciseId: string, patch: { note?: string | null; exercise_id?: string }): SessionTree {
   const owner = ownedBlockExercise(db, userId, blockExerciseId);
-  if (patch.note !== undefined) db.prepare("UPDATE block_exercise SET note = ? WHERE id = ?").run(patch.note, blockExerciseId);
+  transaction(db, () => {
+    if (patch.exercise_id !== undefined && patch.exercise_id !== owner.exercise_id) replaceExercise(db, userId, owner.id, owner.block_id, patch.exercise_id);
+    if (patch.note !== undefined) db.prepare("UPDATE block_exercise SET note = ? WHERE id = ?").run(patch.note, blockExerciseId);
+  });
   return getSession(db, userId, owner.session_id);
+}
+
+function replaceExercise(db: Db, userId: string, blockExerciseId: string, blockId: string, exerciseId: string): void {
+  if (db.prepare("SELECT 1 AS x FROM set_log WHERE block_exercise_id = ?").get(blockExerciseId)) throw new ConflictError("exercise has sets");
+  assertUsable(getExercise(db, userId, exerciseId));
+  const twice = db.prepare("SELECT 1 AS x FROM block_exercise WHERE block_id = ? AND exercise_id = ?").get(blockId, exerciseId);
+  if (twice) throw new ConflictError("exercise already in block");
+  db.prepare("UPDATE block_exercise SET exercise_id = ? WHERE id = ?").run(exerciseId, blockExerciseId);
 }
 
 export type RoundInput = SetInput & { block_exercise_id: string };

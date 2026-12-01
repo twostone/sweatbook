@@ -132,11 +132,16 @@ export function planItem(ctx: PlanContext, row: PlanItemRow, day: string | null)
 
 export type SessionPlanned = PlanItem & { test: ExerciseTest | null }; // test: the value this session's sets produced
 
-// The plan line behind an exercise of a session (null for one added freely).
-export function plannedOfBlockExercise(ctx: PlanContext, plannedItemId: string | null, blockExerciseId: string, day: string): SessionPlanned | null {
+// The plan line behind an exercise of a session (null for one added freely). When the exercise was replaced in the
+// session, the targets stay but the load and the test belong to the planned exercise, so they are dropped.
+export function plannedOfBlockExercise(ctx: PlanContext, plannedItemId: string | null, blockExerciseId: string, exerciseId: string, day: string): SessionPlanned | null {
   if (plannedItemId === null) return null;
   const row = ctx.db.prepare(`SELECT ${ITEM_COLUMNS} FROM planned_item WHERE id = ?`).get(plannedItemId) as PlanItemRow | undefined;
-  return row ? { ...planItem(ctx, row, day), test: testOfSets(ctx.db, blockExerciseId) } : null;
+  if (!row) return null;
+  const item = planItem(ctx, row, day);
+  const replaced = row.exercise_id !== exerciseId;
+  const load = replaced ? { load_kg: null, load_kg_female: null, load_pct: null, load_ref: null, weight_kg: null, test_kind: null } : {};
+  return { ...item, ...load, test: testOfSets(ctx.db, blockExerciseId) };
 }
 
 // A session counts for its planned session once it has sets. Expects the session as `s`.

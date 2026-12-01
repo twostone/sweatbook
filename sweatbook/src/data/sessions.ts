@@ -188,7 +188,7 @@ export function getSession(db: Db, userId: string, id: string): SessionTree {
         note: be.note,
         sets: setsOf(db, be.id),
         last_time: lastTime(db, userId, be.exercise_id, session),
-        planned: plannedOfBlockExercise(ctx, be.planned_item_id, be.id, session.started_at.slice(0, 10)),
+        planned: plannedOfBlockExercise(ctx, be.planned_item_id, be.id, be.exercise_id, session.started_at.slice(0, 10)),
       };
     }),
   }));

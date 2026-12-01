@@ -100,7 +100,7 @@ export function syncSessionTest(db: Db, blockExerciseId: string): void {
   const row = db
     .prepare(
       `SELECT pi.test_kind, s.started_at, s.user_id, be.exercise_id FROM block_exercise be
-       JOIN planned_item pi ON pi.id = be.planned_item_id
+       JOIN planned_item pi ON pi.id = be.planned_item_id AND pi.exercise_id = be.exercise_id
        JOIN block b ON b.id = be.block_id JOIN session s ON s.id = b.session_id
        WHERE be.id = ?`,
     )

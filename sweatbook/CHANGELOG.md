@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.15.0](https://github.com/twostone/sweatbook/compare/v1.14.0...v1.15.0) (2026-12-03)
+
+
+### Neu
+
+* fehlende 1RM im Plan anzeigen ([#61](https://github.com/twostone/sweatbook/issues/61)) ([3476fd8](https://github.com/twostone/sweatbook/commit/3476fd8fbea2935cbbf6a549dee0d20cf4ed6e25))
+* Übung einer Session aus dem Plan ersetzen ([#68](https://github.com/twostone/sweatbook/issues/68)) ([cb0c577](https://github.com/twostone/sweatbook/commit/cb0c5773a8c1ad60ea681fc0a1a7c51a5b4a3a43))
+
+
+### Behoben
+
+* **app:** alte index.html aus dem Browser-Cache nach Updates verhindern ([#65](https://github.com/twostone/sweatbook/issues/65)) ([86aeff9](https://github.com/twostone/sweatbook/commit/86aeff93413dd4a8b628eebd5e23ba1afe429d38))
+
 ## [1.14.0](https://github.com/twostone/sweatbook/compare/v1.13.1...v1.14.0) (2026-11-13)
 
 

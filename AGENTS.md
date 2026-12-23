@@ -41,7 +41,7 @@ sweatbook/               die App (Docker-Build-Kontext)
     src/page-load.svelte.ts  `pageLoad`: was eine Seite oder ein Sheet beim Öffnen lädt (Status, „Erneut versuchen“, Offline-Hinweis); LoadStatus.svelte zeigt es, ProgressBar.svelte den Balken
     src/routes/            die Seiten (dünne +page.svelte, die die Views aus src/ einsetzen), +layout.svelte (Rahmen, Sheets)
     static/                favicon.svg, PWA-Manifest und Icons
-    src/logic/             reine Client-Logik ohne DOM (Schnelleingabe, Zeit, Vorbelegung, Weiter-Ziel, Format, Katalogsuche, `freshness` = welche Antwort noch gilt, `write-once` = nichts doppelt anlegen), getestet
+    src/logic/             reine Client-Logik ohne DOM (Schnelleingabe, Zeit, Vorbelegung, Weiter-Ziel, Format, Katalogsuche, Warteschlange, `freshness` = welche Antwort noch gilt, `write-once` = nichts doppelt anlegen), getestet
   examples/              Beispiel-Plandatei für den Import (erfundene Werte)
   test/                  Tests (node:test)
 ```
@@ -181,9 +181,9 @@ Gespeichertem). Optionale Textfelder: `""` und `null` löschen, fehlt das Feld, 
 | `PUT /api/sessions/:id/block-order` | Reihenfolge (alle Block-IDs genau einmal) |
 | `POST /api/blocks/:id/exercises` | Übung dazu -> Supersatz |
 | `PATCH /api/block-exercises/:id` | Notiz der Übung in dieser Session (`note`); `exercise_id` ersetzt die Übung (nur ohne Sätze) |
-| `POST /api/blocks/:id/rounds` | ein Satz je Übung des Blocks |
+| `POST /api/blocks/:id/rounds` | ein Satz je Übung des Blocks; optionale `id` je Satz wie unten |
 | `DELETE /api/blocks/:id`, `DELETE /api/block-exercises/:id` | Block bzw. Übung aus dem Block entfernen |
-| `POST /api/block-exercises/:id/sets` | 1–20 Sätze (Schnelleingabe „3×5@100“ parst der Client; nur bei Übungen mit genau einem Feld aus Wdh., Strecke, Zeit) |
+| `POST /api/block-exercises/:id/sets` | 1–20 Sätze (Schnelleingabe „3×5@100“ parst der Client; nur bei Übungen mit genau einem Feld aus Wdh., Strecke, Zeit); optionale `id` (uuid vom Client) je Satz: schon gespeicherte kommen unverändert zurück statt doppelt, an anderer Stelle vergebene = 409 |
 | `PATCH`, `DELETE /api/sets/:id` | Satz ändern, löschen |
 | `GET /api/programs` | eigene und beigetretene Programme mit `done`/`total`, `next`, `shared`, `owned`, `joined`, `owner_name`, `outline` (nur ohne Beitritt: Einheiten in Reihenfolge); aktive zuerst, dann geteilte ohne Beitritt |
 | `POST /api/programs/:id/join`, `DELETE /api/programs/:id/membership` | geteiltem Plan beitreten (`start_date`, optional `start_planned_session_id` als Einstieg) bzw. ihn verlassen (nicht der Besitzer) |
@@ -262,7 +262,7 @@ Damit bekommt der Release-PR die üblichen Checks; das eingebaute `GITHUB_TOKEN`
   die letzten beiden aus dem SVG ohne `rx` am Hintergrund, damit sie randlos sind).
 - **PWA:** `web/static/manifest.webmanifest` und die Tags in `app.html` machen die Seite installierbar, aber nur bei
   direktem Zugang. Im Ingress-iframe von Home Assistant ignoriert der Browser das Manifest, und die Ingress-URL
-  funktioniert nur mit der HA-Sitzung. Bewusst kein Service Worker (Offline = `drafts.ts`, siehe Funkloch).
+  funktioniert nur mit der HA-Sitzung. Bewusst kein Service Worker (Offline = Warteschlange für Sätze, siehe Funkloch).
 - **Frontend-URLs immer relativ** (`api/sessions`), nie `/api/...`: Die App läuft unter einem wechselnden Ingress-Präfix.
 - **SvelteKit:** reine SPA, `router.type: "hash"` (Seiten-Optionen wie `ssr` sind dort wirkungslos), `adapter-static` mit
   `fallback: "index.html"` nach `dist/`. Der Adapter schreibt dort absolute Pfade (`/_app/…`); `relativeFallback` in
@@ -283,14 +283,23 @@ Damit bekommt der Release-PR die üblichen Checks; das eingebaute `GITHUB_TOKEN`
   (`PlanEditor`), darunter die Wochenliste. Auf dem Handy bearbeitet man Zeilen und Einheiten aus `PlannedView` und die Programmeinstellungen (Ziel `program`: Start, Archiv, Verlassen/Löschen) über die Schaltfläche „Programm“ in `ProgramView` über ein
   Sheet (`plan-edit` in `SheetState`, der Editor hält nur IDs). Nicht besessene Pläne zeigen unter dem Titel „Geteilt von …“ mit „Plan verlassen“, Kopien „Kopie von …“ (Link nur mit Beitritt), eine Karte „Ohne 1RM …“ verlinkt zu den Übungen, deren 1RM fehlt. „Duplizieren“ (`DuplicateForm.svelte`: Name, „Weiter bei“ als Einstieg, Start, „Original archivieren“; der Einstieg belegt Start (`copyStartDate`) und Archiv-Häkchen vor) steht in den Programmeinstellungen und als „Kopieren“ an geteilten Plänen in der Liste; danach öffnet sich die Kopie. Jede Änderung antwortet mit dem ganzen Programm und ersetzt
   den Zustand; Formular ↔ API-Body und Spannen (`„5–8“`) stehen in `logic/plan-edit.ts` und `logic/range.ts`. Kein Offline-Entwurf für den Plan.
-- **Funkloch:** Ungesendete Satzzeilen liegen in `localStorage` (`drafts.ts`, `storage.ts`, jeder Zugriff in try/catch),
-  Kopien der Serverdaten in `copies.ts`. Keine Warteschlange: Erneut senden macht der Nutzer.
-  502–504 zählen wie fehlendes Netz (Ingress erreicht die App nicht).
+- **Funkloch:** Sätze warten nie auf das Netz. Eintragen, Runde, Ändern und Löschen gehen in eine Warteschlange (`outbox.svelte.ts`,
+  Regeln in `logic/outbox.ts` und `logic/sender.ts`), je Nutzer in `localStorage` (`storage.ts`, jeder Zugriff in try/catch), und werden
+  einzeln der Reihe nach gesendet. Die Satz-IDs vergibt der Client, deshalb ist Wiederholen gefahrlos.
+  - **Gezeigt wird immer der Serverstand plus Warteschlange:** Jeder Session-Baum vom Server geht durch `setSession` (Kopie: `showSession`), Anfragen, die
+    einen Baum liefern, laufen in `receive` (sonst fehlt ein Satz, der währenddessen bestätigt wurde). `app.session` nie direkt ändern.
+  - **Wiederholt** wird bei fehlendem Netz, Zeitablauf, 5xx, 408, 429 und 401 (abgelaufene Ingress-Sitzung): nach 1 bis 30 s, bei `online`, sobald
+    die Seite sichtbar wird und beim Start. **Andere 4xx** nehmen den Eintrag aus der Schlange; `OutboxRefusals` nennt ihn mit allen Werten, bis der Nutzer ihn
+    verwirft oder nochmal sendet. Eine abgelehnte Runde wird vorher je Übung einzeln versucht.
+  - Wer Übungen, Blöcke oder Sessions löscht, nimmt deren offene Einträge mit (`dropExercises`, `dropSession`).
+  - `crypto.randomUUID` und Web Locks fehlen auf http im Heimnetz: IDs nur über `newId` (Paket `uuid`), mehrere Tabs gleichen sich über `localStorage` ab.
+  - Alles andere (Übung hinzufügen, Session beenden, Pläne) braucht weiter Netz. Angefangene Satzzeilen liegen als Entwurf in `localStorage` (`drafts.ts`,
+    `LoggedSet`), Kopien der Serverdaten in `copies.ts`. 502–504 zählen wie fehlendes Netz (Ingress erreicht die App nicht).
 - **Kopie zuerst:** Start, Session und Katalog zeigen sofort die gespeicherte Kopie und holen den Stand im Hintergrund. `app.stale` (Offline-Hinweis)
-  gilt nur, wenn das Auffrischen an der Verbindung scheitert. Jeder gezeigte Session-Baum geht durch `setSession`. Ob eine Antwort noch gilt,
-  entscheidet `createFreshness`: Wer Session, Startliste oder Katalog ändert, meldet `changed()`. Alle Kopien gehören dem Nutzer
+  gilt nur, wenn das Auffrischen an der Verbindung scheitert. Ob eine Antwort noch gilt,
+  entscheidet `createFreshness`: Wer Session, Startliste oder Katalog ändert, meldet `changed()` (Sätze nicht, die trägt `receive` nach). Alle Kopien gehören dem Nutzer
   in der Kopie `me`; nennt `GET /api/me` einen anderen, werden sie verworfen und die Seite baut sich neu auf.
-- **Zeitlimits** (`api.ts`): 10 s Lesen, 20 s Schreiben, 60 s Import; ein Ablauf zählt als „keine Verbindung“ (Status 0). Danach ist offen,
+- **Zeitlimits** (`api.ts`): 10 s Lesen, 20 s Schreiben, 60 s Import und Warteschlange; ein Ablauf zählt als „keine Verbindung“ (Status 0). Danach ist offen,
   ob der Server geschrieben hat. Was nicht doppelt passieren darf (Session starten, Übung hinzufügen/ersetzen, Block entfernen, …), läuft über
   `changeSessionOnce`/`writeOnce`: erst den Stand holen und nachsehen, dann erst neu senden. Neue nicht wiederholbare Schreibaktionen ebenso.
 - **Warten sichtbar machen:** `guard` und `pageLoad` zählen `app.running`; der Balken erscheint nach 300 ms. Navigation nach einer Antwort nur, wenn

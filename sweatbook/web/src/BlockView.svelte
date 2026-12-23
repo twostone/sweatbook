@@ -3,12 +3,12 @@
   import ExerciseNote from "./ExerciseNote.svelte";
   import ExerciseSets from "./ExerciseSets.svelte";
   import Icon from "./Icon.svelte";
-  import { draftInput, dropDraft, fieldName, freshDraft, keepDraft, type DraftRow } from "./drafts";
+  import OutboxStatus from "./OutboxStatus.svelte";
+  import { draftInput, dropDraft, fieldName, freshDraft, type DraftRow } from "./drafts";
   import { blockLabel } from "./logic/format";
   import { nextBlock, nextInRound } from "./logic/flow";
   import { goUp, paths, replace } from "./router.svelte";
-  import { app, changeSession, finishSession, openSheet } from "./store.svelte";
-  import * as api from "./api";
+  import { addRound, app, finishSession, openSheet, shownExercise } from "./store.svelte";
   import type { SessionExercise, SessionTree, SetInput } from "./types";
 
   // One block of the session: a single exercise, or a superset with its exercises as cards (A1, A2, …).
@@ -25,30 +25,25 @@
   // One draft per exercise in its place: replacing the exercise (same block exercise id) starts a fresh row.
   let drafts = $state<Record<string, DraftRow>>({});
   const draftKey = (be: SessionExercise) => `${be.id}:${be.exercise.id}`;
-  let busy = $state(false);
 
   const tag = (i: number) => `A${i + 1}`;
 
-  async function addRound() {
-    if (!block || busy) return;
-    const sets: (SetInput & { block_exercise_id: string })[] = [];
+  function logRound() {
+    if (!block) return;
+    const sets: { exercise: SessionExercise; set: SetInput }[] = [];
     for (const [i, be] of block.exercises.entries()) {
       const input = draftInput(drafts[draftKey(be)]!, be.exercise.fields);
       if (!input.ok) {
         app.error = `${tag(i)}: ${fieldName(input.field)} fehlt oder stimmt nicht.`;
         return;
       }
-      sets.push({ ...input.set, block_exercise_id: be.id });
+      sets.push({ exercise: be, set: input.set });
     }
-    busy = true;
-    for (const be of block.exercises) keepDraft(be, $state.snapshot(drafts[draftKey(be)]!)); // survive a failed send
-    if (await changeSession(() => api.addRound(block.id, sets))) {
-      for (const be of app.session!.blocks[index]!.exercises) {
-        dropDraft(be);
-        drafts[draftKey(be)] = freshDraft(be);
-      }
+    addRound(block.id, sets);
+    for (const { exercise: be } of sets) {
+      dropDraft(be);
+      drafts[draftKey(be)] = freshDraft(shownExercise(be.id) ?? be);
     }
-    busy = false;
   }
 
   const addAfter = () => openSheet({ kind: "add-exercise", target: { sessionId: session.id, blockId: null, openAfter: true }, query: "" });
@@ -80,7 +75,7 @@
             <ExerciseSets {be} tag={tag(i)} bind:draft={drafts[draftKey(be)]} highlight={i === due} compact />
           </section>
         {/each}
-        <button type="button" class="btn strong round" disabled={busy} onclick={addRound}>
+        <button type="button" class="btn strong round" onclick={logRound}>
           <Icon name="plus" size={18} />Runde ({block.exercises.map((_, i) => tag(i)).join(" + ")})
         </button>
       {:else}
@@ -93,6 +88,7 @@
       {/if}
     </main>
 
+    <OutboxStatus />
     <footer>
       <button
         type="button"

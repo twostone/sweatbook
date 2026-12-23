@@ -63,6 +63,8 @@ export type SetLog = {
 // The numbers of a set, as typed or copied: what a draft row and the quick entry produce.
 export type SetValues = { weight_kg: number | null; reps: number | null; duration_s: number | null; distance_m: number | null };
 export type SetInput = Partial<SetValues> & { is_max?: boolean; note?: string | null };
+// A new set with an id made here: sending it again finds the stored set instead of creating another one.
+export type NewSet = SetInput & { id: string };
 
 export type LastTime = { session_id: string; started_at: string; sets: SetLog[] };
 export type SessionExercise = {

@@ -18,6 +18,7 @@ import type {
   SessionPatch,
   SessionSummary,
   SessionTree,
+  NewSet,
   SetInput,
   SetLog,
   TestInput,
@@ -30,6 +31,8 @@ const MESSAGES: Record<string, string> = {
   "name taken": "Den Namen gibt es schon im Katalog.",
   "exercise archived": "Die Übung ist archiviert.",
   "exercise in use": "Die Übung wird schon benutzt und lässt sich nur archivieren.",
+  "exercise has sets": "Die Übung hat schon Sätze und lässt sich nicht mehr ersetzen.",
+  "set id taken": "Den Satz gibt es schon bei einer anderen Übung.",
   "only the owner may do this": "Das darf nur der Besitzer des Plans.",
   "the owner cannot leave": "Der Besitzer kann seinen Plan nicht verlassen.",
   "ended_at before started_at": "Das Ende liegt vor dem Start.",
@@ -45,6 +48,9 @@ const WRITE_TIMEOUT_MESSAGE = "Der Server hat nicht rechtzeitig geantwortet. Vie
 const READ_TIMEOUT_MS = 10_000;
 const WRITE_TIMEOUT_MS = 20_000;
 const IMPORT_TIMEOUT_MS = 60_000;
+// Changes to sets go out in the background (outbox.svelte.ts) and nobody waits: longer than the server's worst stalls, so
+// only a dead connection is given up.
+const SET_TIMEOUT_MS = 60_000;
 
 // A gateway answering for an unreachable app (HA ingress, the Vite proxy) counts as no connection, like a dead spot.
 const GATEWAY_ERRORS = [502, 503, 504];
@@ -143,18 +149,18 @@ export const setBlockOrder = (sessionId: string, blockIds: string[]) =>
   request<SessionTree>("PUT", `api/sessions/${enc(sessionId)}/block-order`, { block_ids: blockIds });
 export const addExerciseToBlock = (blockId: string, exerciseId: string) =>
   request<SessionTree>("POST", `api/blocks/${enc(blockId)}/exercises`, { exercise_id: exerciseId });
-export const addRound = (blockId: string, sets: (SetInput & { block_exercise_id: string })[]) =>
-  request<SessionTree>("POST", `api/blocks/${enc(blockId)}/rounds`, { sets });
+export const addRound = (blockId: string, sets: (NewSet & { block_exercise_id: string })[]) =>
+  request<SessionTree>("POST", `api/blocks/${enc(blockId)}/rounds`, { sets }, SET_TIMEOUT_MS);
 export const deleteBlock = (blockId: string) => request<SessionTree>("DELETE", `api/blocks/${enc(blockId)}`);
 export const updateBlockExercise = (blockExerciseId: string, patch: { note?: string | null; exercise_id?: string }) =>
   request<SessionTree>("PATCH", `api/block-exercises/${enc(blockExerciseId)}`, patch);
 export const removeBlockExercise = (blockExerciseId: string) =>
   request<SessionTree>("DELETE", `api/block-exercises/${enc(blockExerciseId)}`);
 
-export const addSets = (blockExerciseId: string, sets: SetInput[]) =>
-  request<SetLog[]>("POST", `api/block-exercises/${enc(blockExerciseId)}/sets`, { sets });
-export const updateSet = (id: string, s: SetInput) => request<SetLog>("PATCH", `api/sets/${enc(id)}`, s);
-export const deleteSet = (id: string) => request<void>("DELETE", `api/sets/${enc(id)}`);
+export const addSets = (blockExerciseId: string, sets: NewSet[]) =>
+  request<SetLog[]>("POST", `api/block-exercises/${enc(blockExerciseId)}/sets`, { sets }, SET_TIMEOUT_MS);
+export const updateSet = (id: string, s: SetInput) => request<SetLog>("PATCH", `api/sets/${enc(id)}`, s, SET_TIMEOUT_MS);
+export const deleteSet = (id: string) => request<void>("DELETE", `api/sets/${enc(id)}`, undefined, SET_TIMEOUT_MS);
 
 export const listPrograms = () => request<ProgramSummary[]>("GET", "api/programs");
 // dryRun: the server checks the file and reports what it would create, without creating it.

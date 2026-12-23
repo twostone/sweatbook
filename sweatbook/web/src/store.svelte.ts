@@ -4,13 +4,15 @@ import { untrack } from "svelte";
 import * as api from "./api";
 import { ApiError } from "./api";
 import { loadCopy, removeAllCopies, removeCopy, saveCopy } from "./copies";
+import * as outbox from "./outbox.svelte";
+import * as queued from "./logic/outbox";
 import { goUp, navigate, pageWatch, paths } from "./router.svelte";
 import { withExercise, withUsage } from "./logic/catalog";
 import { createFreshness } from "./logic/freshness";
 import type { PlanTarget } from "./logic/plan-edit";
 import { createdSession, withSession } from "./logic/session-list";
 import { createWriteOnce } from "./logic/write-once";
-import type { Exercise, Me, PlannedAfterDelete, ProgramSummary, SessionSummary, SessionTree, SetInput, SetLog } from "./types";
+import type { Exercise, Me, PlannedAfterDelete, ProgramSummary, SessionBlock, SessionExercise, SessionSummary, SessionTree, SetInput, SetLog } from "./types";
 
 // Where the "add exercise" sheet puts the exercise it is given.
 // blockId null = new block; replace = the block exercise the pick takes the place of (only without sets)
@@ -78,20 +80,27 @@ export async function init() {
     app.programs = loadCopy("programs");
     app.catalog = loadCopy("catalog");
     app.ready = true;
+    outbox.open(cached.id);
   }
   await guard(async () => {
     const shown = app.me;
     try {
       const me = await api.getMe();
       if (app.me !== shown) return; // changed on the profile page meanwhile
-      if (cached?.id !== me.id) forgetUserData();
-      setMe(me);
+      useUser(me);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) app.me = null;
       if (!app.me) throw e; // else the pages say themselves that they show stored copies
     }
   });
   app.ready = true;
+}
+
+// The user the server names; another one than shown starts over with their own data and queue.
+function useUser(me: Me) {
+  if (app.me?.id !== me.id) forgetUserData();
+  setMe(me);
+  outbox.open(me.id);
 }
 
 export function setMe(me: Me) {
@@ -103,6 +112,7 @@ export function setMe(me: Me) {
 function forgetUserData() {
   removeAllCopies();
   sessionFresh.cancel();
+  serverSession = null;
   Object.assign(app, { session: null, sessions: null, programs: null, catalog: null, stale: false });
 }
 
@@ -110,23 +120,35 @@ function forgetUserData() {
 const sessionFresh = createFreshness();
 let sessionConfirmed = false; // the shown session came from the server, not from the stored copy
 
-// Every session tree that is shown goes through here, from the server or from the stored copy.
+// What the server last said about the session. app.session is always this plus what the outbox still holds.
+let serverSession: SessionTree | null = null;
+// What the outbox got through since the page loaded, see receive.
+const sent: queued.Operation[] = [];
+
+// Every session tree that is shown goes through here, from the server (setSession) or from the stored copy.
+function showSession(tree: SessionTree) {
+  serverSession = tree;
+  app.session = queued.applyOperations(tree, outbox.state.operations);
+}
+
+const showOutbox = () => {
+  if (serverSession && serverSession.id === app.session?.id) showSession(serverSession);
+};
+
 function setSession(tree: SessionTree) {
   if (app.session?.id === tree.id) sessionFresh.changed();
   else sessionFresh.cancel();
-  app.session = tree;
-}
-
-function setServerSession(tree: SessionTree) {
-  setSession(tree);
+  showSession(tree);
   app.stale = false;
   sessionConfirmed = true;
   saveCopy("session", tree);
 }
 
-function cacheSession() {
-  sessionFresh.changed();
-  if (app.session) saveCopy("session", $state.snapshot(app.session));
+// Asks for a session. The outbox may get a set through while the answer is on its way; whether the answer knows that
+// set is unknown, so everything sent meanwhile is applied to it (twice does no harm).
+async function receive(ask: () => Promise<SessionTree>): Promise<SessionTree> {
+  const before = sent.length;
+  return queued.applyOperations(await ask(), sent.slice(before));
 }
 
 // The stored copy shows at once and the server's answer replaces it. Nothing to do for the session already shown.
@@ -135,7 +157,7 @@ export async function openSession(id: string) {
   if (app.session?.id !== id) {
     const copy = loadCopy("session");
     sessionConfirmed = false;
-    if (copy?.id === id) setSession(copy);
+    if (copy?.id === id) showSession(copy);
     else app.session = null;
   }
   await loadSession(id);
@@ -145,8 +167,8 @@ export const leaveSession = () => sessionFresh.cancel();
 
 export async function loadSession(id: string) {
   try {
-    const tree = await sessionFresh.load(() => api.getSession(id));
-    if (tree) setServerSession(tree);
+    const tree = await sessionFresh.load(() => receive(() => api.getSession(id)));
+    if (tree) setSession(tree);
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) forgetSession(id);
     throw e;
@@ -215,12 +237,12 @@ function rememberSession(tree: SessionTree) {
 
 // The answer to a change: shown only while its session still is.
 function showChanged(tree: SessionTree) {
-  if (app.session?.id === tree.id) setServerSession(tree);
+  if (app.session?.id === tree.id) setSession(tree);
   rememberSession(tree);
 }
 
 // Block changes answer with the whole session, which simply replaces what is shown.
-export const changeSession = (fn: () => Promise<SessionTree>) => guard(async () => showChanged(await fn()));
+export const changeSession = (fn: () => Promise<SessionTree>) => guard(async () => showChanged(await receive(fn)));
 
 // Writes that must not happen twice, see logic/write-once.ts. One at a time; a tap meanwhile does nothing.
 export const writeOnce = createWriteOnce();
@@ -237,12 +259,27 @@ async function guardOnce(fn: () => Promise<void>): Promise<boolean> {
 export const changeSessionOnce = (sessionId: string, write: () => Promise<SessionTree>, landed: (fresh: SessionTree) => boolean) =>
   guardOnce(async () => {
     const find = async () => {
-      const fresh = await api.getSession(sessionId);
+      const fresh = await receive(() => api.getSession(sessionId));
       showChanged(fresh);
       return landed(fresh) ? fresh : null;
     };
-    showChanged(await writeOnce(`session ${sessionId}`, write, find));
+    showChanged(await receive(() => writeOnce(`session ${sessionId}`, write, find)));
   });
+
+// Taking exercises out of the session (or deleting it) takes their unsent sets along.
+export async function deleteBlock(sessionId: string, block: SessionBlock): Promise<boolean> {
+  const gone = (fresh: SessionTree) => !fresh.blocks.some((b) => b.id === block.id);
+  const ok = await changeSessionOnce(sessionId, () => api.deleteBlock(block.id), gone);
+  if (ok) outbox.dropExercises(block.exercises.map((be) => be.id));
+  return ok;
+}
+
+export async function removeBlockExercise(sessionId: string, blockExerciseId: string): Promise<boolean> {
+  const gone = (fresh: SessionTree) => !fresh.blocks.some((b) => b.exercises.some((e) => e.id === blockExerciseId));
+  const ok = await changeSessionOnce(sessionId, () => api.removeBlockExercise(blockExerciseId), gone);
+  if (ok) outbox.dropExercises([blockExerciseId]);
+  return ok;
+}
 
 type NewSession = { startedAt?: string; title?: string | null; plannedId?: string };
 
@@ -267,7 +304,7 @@ const openCreated = (input: NewSession) =>
     const tree = await writeOnce("start", () => createSession(input), () => findCreated(input, known));
     rememberSession(tree);
     if (!stillHere()) return;
-    setServerSession(tree);
+    setSession(tree);
     closeSheetThen(() => navigate(paths.session(tree.id)));
   });
 
@@ -301,66 +338,49 @@ export const deleteSession = (id: string, planned?: PlannedAfterDelete) =>
         },
       );
     await writeOnce(`session ${id}`, () => api.deleteSession(id, planned).then(() => true), gone);
+    outbox.dropSession(id);
   });
 
-function exerciseSets(blockExerciseId: string): SetLog[] | null {
-  for (const block of app.session?.blocks ?? []) {
-    for (const be of block.exercises) if (be.id === blockExerciseId) return be.sets;
-  }
-  return null;
-}
+// Sets never wait for the server: they go through the outbox and show at once.
+export const addSets = (be: SessionExercise, sets: SetInput[]) => outbox.add(queued.addSets(app.session!.id, be, sets));
+export const addRound = (blockId: string, sets: { exercise: SessionExercise; set: SetInput }[]) =>
+  outbox.add(queued.addRound(app.session!.id, blockId, sets));
+export const updateSet = (be: SessionExercise, id: string, set: SetInput) => outbox.add(queued.updateSet(app.session!.id, be, id, set));
+export const deleteSet = (be: SessionExercise, set: SetLog) => outbox.add(queued.deleteSet(app.session!.id, be, set));
 
-// Puts `replacement` (one set, or none to delete) where the set `id` is in the shown session.
-function replaceSet(blockExerciseId: string, id: string, replacement: SetLog[]) {
-  const sets = exerciseSets(blockExerciseId);
-  const index = sets?.findIndex((s) => s.id === id) ?? -1;
-  if (sets && index >= 0) sets.splice(index, 1, ...replacement);
-  cacheSession();
-}
+// The exercise as it is now; a component's own copy only follows with the next update of the page.
+export const shownExercise = (blockExerciseId: string): SessionExercise | undefined =>
+  app.session?.blocks.flatMap((block) => block.exercises).find((be) => be.id === blockExerciseId);
 
-function blockExercise(blockExerciseId: string) {
-  for (const block of app.session?.blocks ?? []) {
-    for (const be of block.exercises) if (be.id === blockExerciseId) return be;
-  }
-  return null;
+function onSent(operation: queued.Operation) {
+  sent.push(operation);
+  if (serverSession?.id !== operation.sessionId) return;
+  serverSession = queued.applyOperations(serverSession, [operation]);
+  saveCopy("session", serverSession);
+  showOutbox();
+  if (needsReload(operation)) void reloadQuietly(operation.sessionId);
 }
 
 // A set on a test line of the plan makes (or moves, or removes) a test value on the server, which the set's own answer
-// does not carry: fetch just that part of the session. The set is saved either way, so a failure here stays silent.
-async function refreshTest(blockExerciseId: string) {
-  const shown = blockExercise(blockExerciseId);
-  if (!shown?.planned?.test_kind || !app.session) return;
+// does not carry. Only after the last unsent change: earlier answers would be out of date. The stored copy shown
+// offline is replaced as soon as the outbox shows that the server is back.
+function needsReload(operation: queued.Operation): boolean {
+  const { operations } = outbox.state;
+  if (app.stale && operations.length === 0) return true;
+  return queued.exercisesOf(operation).some((id) => shownExercise(id)?.planned?.test_kind && !queued.touches(operations, id));
+}
+
+// The set is saved either way, so a failure here stays silent.
+async function reloadQuietly(sessionId: string) {
   try {
-    const fresh = (await api.getSession(app.session.id)).blocks.flatMap((b) => b.exercises).find((e) => e.id === blockExerciseId);
-    if (fresh) shown.planned = fresh.planned;
+    const tree = await receive(() => api.getSession(sessionId));
+    if (app.session?.id === sessionId) setSession(tree);
   } catch {
-    // keep the test shown so far
+    // keep what is shown
   }
 }
 
-// Sets answer with themselves only; they are put into the shown session instead of loading it again.
-export const addSets = (blockExerciseId: string, sets: SetInput[]) =>
-  guard(async () => {
-    const created = await api.addSets(blockExerciseId, sets);
-    exerciseSets(blockExerciseId)?.push(...created);
-    await refreshTest(blockExerciseId);
-    cacheSession();
-  });
-
-export const updateSet = (blockExerciseId: string, id: string, patch: SetInput) =>
-  guard(async () => {
-    const updated = await api.updateSet(id, patch);
-    replaceSet(blockExerciseId, id, [updated]);
-    await refreshTest(blockExerciseId);
-  });
-
-export const deleteSet = (blockExerciseId: string, id: string) =>
-  guard(async () => {
-    await api.deleteSet(id);
-    replaceSet(blockExerciseId, id, []);
-    await refreshTest(blockExerciseId);
-  });
-
+outbox.listen({ onChange: showOutbox, onSent, onOtherUser: useUser });
 
 // Sheets: an open sheet owns one history entry (same URL, SvelteKit's shallow routing), so "back" (Android button or
 // gesture) closes it instead of leaving the page. The sheet lives in that entry's page.state: coming back from

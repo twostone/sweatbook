@@ -1,4 +1,4 @@
-import { VALUE_FIELDS, type Field, type SetLog } from "../types.ts";
+import { VALUE_FIELDS, type Field, type SetLog, type SetValues } from "../types.ts";
 import { formatDuration } from "./numbers.ts";
 
 const kgFormat = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
@@ -6,7 +6,9 @@ export const formatKg = (kg: number) => kgFormat.format(kg);
 
 // "KG" = bodyweight, the label the set rows use for an empty weight.
 const weightLabel = (kg: number | null) => (kg === null ? "KG" : `${formatKg(kg)} kg`);
-const maxSuffix = (sets: SetLog[]) => (sets.some((s) => s.is_max) ? " MAX" : "");
+// What the text of a set is made of (stored or not).
+type SetContent = SetValues & { is_max: boolean };
+const maxSuffix = (sets: SetContent[]) => (sets.some((s) => s.is_max) ? " MAX" : "");
 
 const valueFieldsOf = (fields: readonly Field[]) => fields.filter((f) => VALUE_FIELDS.includes(f));
 
@@ -17,20 +19,20 @@ function valueText(field: Field, value: number): string {
   return String(value);
 }
 
-function fieldValue(set: SetLog, field: Field): number | null {
+function fieldValue(set: SetValues, field: Field): number | null {
   if (field === "reps") return set.reps;
   if (field === "duration") return set.duration_s;
   if (field === "distance") return set.distance_m;
   return set.weight_kg;
 }
 
-export function formatSet(set: SetLog, fields: readonly Field[]): string {
+export function formatSet(set: SetContent, fields: readonly Field[]): string {
   return formatSetValue(set, fields) + maxSuffix([set]);
 }
 
 // A set with only reps reads "100 kg × 5" (KG = bodyweight), also when the exercise has more fields; everything else
 // lists its values ("5 Wdh. · 0:45"), the weight after an @.
-function formatSetValue(set: SetLog, fields: readonly Field[]): string {
+function formatSetValue(set: SetValues, fields: readonly Field[]): string {
   const filled = valueFieldsOf(fields).filter((f) => fieldValue(set, f) !== null);
   const hasWeight = fields.includes("weight");
   if (filled.length === 1 && filled[0] === "reps") {

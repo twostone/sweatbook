@@ -48,9 +48,11 @@ export const setFields = {
   is_max: z.boolean().optional(),
   note: optionalText(500),
 };
-export const setsBody = z.object({ sets: z.array(z.object(setFields)).min(1).max(MAX_SETS_PER_REQUEST) });
+// A new set may bring its id, made by the client: the same request again then finds the stored set (data/sets.ts).
+const newSetFields = { ...setFields, id: id.optional() };
+export const setsBody = z.object({ sets: z.array(z.object(newSetFields)).min(1).max(MAX_SETS_PER_REQUEST) });
 export const setPatch = z.object(setFields);
-export const roundBody = z.object({ sets: z.array(z.object({ ...setFields, block_exercise_id: id })).min(1).max(MAX_EXERCISES_PER_BLOCK) });
+export const roundBody = z.object({ sets: z.array(z.object({ ...newSetFields, block_exercise_id: id })).min(1).max(MAX_EXERCISES_PER_BLOCK) });
 
 // ended_at: a training entered afterwards, done at once (it then leaves an open session running).
 export const sessionBody = z.object({ title: optionalText(100), started_at: isoTime.optional(), ended_at: isoTime.optional(), note: optionalText(1000) });

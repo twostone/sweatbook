@@ -11,6 +11,7 @@
   import AddExerciseSheet from "../AddExerciseSheet.svelte";
   import BlockMenuSheet from "../BlockMenuSheet.svelte";
   import LogPlannedSheet from "../LogPlannedSheet.svelte";
+  import OutboxRefusals from "../OutboxRefusals.svelte";
   import LogSessionSheet from "../LogSessionSheet.svelte";
   import SessionSheet from "../SessionSheet.svelte";
   import { app, dismissError, init } from "../store.svelte";
@@ -28,8 +29,9 @@
         <button type="button" class="link-btn" onclick={dismissError}>OK</button>
       </div>
     {/if}
+    <OutboxRefusals />
     {#if app.stale}
-      <p class="notice">Offline: gespeicherter Stand. Neue Eingaben bleiben auf dem Handy, bis die Verbindung wieder da ist.</p>
+      <p class="notice">Offline: gespeicherter Stand. Neue Sätze werden gesendet, sobald die Verbindung wieder da ist.</p>
     {/if}
 
     {#if !app.ready}

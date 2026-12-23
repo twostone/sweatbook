@@ -2,7 +2,7 @@ import { transaction, type Db } from "../db.ts";
 import { ConflictError, InvalidError, newId, nextPosition, NotFoundError } from "./common.ts";
 import { assertUsable, getExercise } from "./exercises.ts";
 import { assertSessionOwned, getSession, type SessionTree } from "./sessions.ts";
-import { insertSet, ownedBlockExercise, type SetInput } from "./sets.ts";
+import { assertDistinctIds, insertSetOnce, ownedBlockExercise, type NewSet } from "./sets.ts";
 
 // A block is one exercise ("straight") or several done in turns ("superset", A1/A2/…). The type follows the number of
 // exercises; later block types (circuit, amrap, emom, intervals) will set it explicitly and use `params`.
@@ -116,18 +116,19 @@ function replaceExercise(db: Db, userId: string, blockExerciseId: string, blockI
   db.prepare("UPDATE block_exercise SET exercise_id = ? WHERE id = ?").run(exerciseId, blockExerciseId);
 }
 
-export type RoundInput = SetInput & { block_exercise_id: string };
+export type RoundInput = NewSet & { block_exercise_id: string };
 
 // "+ Runde" in a superset: one set for every exercise of the block, all or none. The client fills in the values
 // (usually its last set), so the server needs no guess for an exercise without sets yet.
 export function addRound(db: Db, userId: string, blockId: string, sets: RoundInput[]): SessionTree {
   const block = ownedBlock(db, userId, blockId);
+  assertDistinctIds(sets);
   transaction(db, () => {
     const members = (db.prepare("SELECT id FROM block_exercise WHERE block_id = ?").all(blockId) as { id: string }[]).map((r) => r.id);
     const given = sets.map((s) => s.block_exercise_id);
     const complete = given.length === members.length && new Set(given).size === members.length && given.every((id) => members.includes(id));
     if (!complete) throw new InvalidError("a round needs one set for every exercise of the block");
-    for (const { block_exercise_id, ...input } of sets) insertSet(db, ownedBlockExercise(db, userId, block_exercise_id), input);
+    for (const { block_exercise_id, ...input } of sets) insertSetOnce(db, ownedBlockExercise(db, userId, block_exercise_id), input);
   });
   return getSession(db, userId, block.session_id);
 }

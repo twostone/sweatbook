@@ -1,6 +1,7 @@
 <script lang="ts">
   import ProfileLink from "./ProfileLink.svelte";
   import Icon from "./Icon.svelte";
+  import OutboxStatus from "./OutboxStatus.svelte";
   import * as api from "./api";
   import { blockLabel, formatSessionDate } from "./logic/format";
   import { cardLine } from "./logic/plan";
@@ -158,6 +159,7 @@
     {/if}
   </main>
 
+  <OutboxStatus />
   <footer>
     {#if !target}
       <button type="button" class="btn big primary grow" onclick={addExercise}><Icon name="plus" />Übung hinzufügen</button>

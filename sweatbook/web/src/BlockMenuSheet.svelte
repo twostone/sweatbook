@@ -1,8 +1,9 @@
 <script lang="ts">
   import Sheet from "./Sheet.svelte";
-  import * as api from "./api";
+  import { touches } from "./logic/outbox";
+  import { state as outbox } from "./outbox.svelte";
   import { goUp, paths } from "./router.svelte";
-  import { changeSession, closeSheet, closeSheetThen, openSheet } from "./store.svelte";
+  import { closeSheet, closeSheetThen, deleteBlock, openSheet, removeBlockExercise } from "./store.svelte";
   import type { SessionTree } from "./types";
 
   // The "…" menu of a block: make it a superset, replace or take out an exercise, remove the block.
@@ -13,21 +14,21 @@
   const setCount = $derived(block?.exercises.reduce((n, e) => n + e.sets.length, 0) ?? 0);
 
   const addToBlock = () => openSheet({ kind: "add-exercise", target: { sessionId: session.id, blockId, openAfter: false }, query: "" });
-  // Only without sets (server rule): they were done with the old exercise.
-  const replaceable = $derived(block?.exercises.filter((e) => e.sets.length === 0) ?? []);
+  // Only without sets (server rule): they were done with the old exercise. A deletion not sent yet counts as a set.
+  const replaceable = $derived(block?.exercises.filter((e) => e.sets.length === 0 && !touches(outbox.operations, e.id)) ?? []);
   const replaceExercise = (blockExerciseId: string) =>
     openSheet({ kind: "add-exercise", target: { sessionId: session.id, blockId, openAfter: false, replace: blockExerciseId }, query: "" });
 
   // Taking out the last exercise removes the block (server rule), so the page goes back to the overview then.
   async function removeExercise(blockExerciseId: string) {
     const last = block?.exercises.length === 1;
-    if (!(await changeSession(() => api.removeBlockExercise(blockExerciseId)))) return;
+    if (!(await removeBlockExercise(blockExerciseId))) return;
     if (last) closeSheetThen(() => goUp(paths.session(session.id)));
     else closeSheet();
   }
 
   async function removeBlock() {
-    if (await changeSession(() => api.deleteBlock(blockId))) closeSheetThen(() => goUp(paths.session(session.id)));
+    if (block && (await deleteBlock(block))) closeSheetThen(() => goUp(paths.session(session.id)));
   }
 </script>
 

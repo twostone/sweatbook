@@ -18,9 +18,9 @@
     due = false,
     invalid = null,
     unsaved = false,
+    unsent = false,
     onchange,
     oninput,
-    onretry,
     ondelete,
   }: {
     fields: readonly Field[]; // the exercise's fields
@@ -32,10 +32,10 @@
     draft?: boolean; // the "next set" row, not yet logged
     due?: boolean; // the draft row to fill next (highlighted)
     invalid?: RowField | null;
-    unsaved?: boolean;
+    unsaved?: boolean; // the typed values differ from the saved ones (left before the change was complete)
+    unsent?: boolean; // saved on the phone, the server has not confirmed it yet
     onchange: () => void; // a value is complete (field left, MAX tapped)
     oninput?: () => void; // every keystroke, for keeping drafts
-    onretry?: () => void; // "Erneut senden" when not saved; default: onchange
     ondelete?: () => void;
   } = $props();
 
@@ -45,7 +45,8 @@
 </script>
 
 <div class="row set-grid" class:draft class:due class:dense={fields.length === 3} class:denser={fields.length >= 4} style:--fields={fields.length}>
-  <span class="idx" aria-hidden="true">{index}</span>
+  <span class="idx" class:unsent aria-hidden="true">{index}</span>
+  {#if unsent}<span class="sr-only">{label}: noch nicht gesendet</span>{/if}
   {#each fields as field (field)}
     <input
       class="num"
@@ -81,7 +82,7 @@
   </button>
 </div>
 {#if unsaved}
-  <p class="unsaved">Nicht gespeichert. <button type="button" class="link-btn" onclick={onretry ?? onchange}>Erneut senden</button></p>
+  <p class="unsaved">Nicht gespeichert. <button type="button" class="link-btn" onclick={onchange}>Speichern</button></p>
 {/if}
 {#if noteOpen}
   <div class="note-edit">
@@ -109,6 +110,20 @@
     font: 800 22px var(--display);
     color: var(--muted);
     text-align: center;
+  }
+  /* A ring of dots around the number, late like OutboxStatus: a server that answers normally never makes it flash. */
+  .idx.unsent {
+    margin: 0 -3px;
+    font-size: 18px;
+    line-height: 26px;
+    border: 2px dotted var(--accent-ink);
+    border-radius: 50%;
+    animation: mark-unsent 0.2s 1.5s backwards;
+  }
+  @keyframes mark-unsent {
+    from {
+      border-color: transparent;
+    }
   }
   .num {
     width: 100%;

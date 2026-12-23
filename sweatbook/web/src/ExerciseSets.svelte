@@ -9,8 +9,10 @@
   import { parseQuickEntry, quickEntryExample, quickEntryField } from "./logic/quick-entry";
   import type { RowField } from "./logic/set-row";
   import * as api from "./api";
-  import { addSets, app, guard, loadSession } from "./store.svelte";
-  import type { Field, SessionExercise } from "./types";
+  import { unsentSetIds } from "./logic/outbox";
+  import { state as outbox } from "./outbox.svelte";
+  import { addSets, app, guard, loadSession, shownExercise } from "./store.svelte";
+  import type { Field, SessionExercise, SetInput } from "./types";
 
   // The sets of one exercise in a block: logged sets, the highlighted "next set" row and "+ Satz". In a superset the
   // block owns the drafts (bound here) so "+ Runde" can send all of them at once.
@@ -29,35 +31,28 @@
   let invalid = $state<RowField | null>(null);
   let quick = $state("");
   let quickInvalid = $state(false);
-  let busy = $state(false);
-  let unsent = $state(false); // "+ Satz" failed: the row says so until it goes through
+  const unsentIds = $derived(unsentSetIds(outbox.operations));
 
-  async function addSet() {
-    const input = draftInput(draft!, fields);
-    invalid = input.ok ? null : input.field;
-    if (!input.ok || busy) return;
-    busy = true;
-    keepDraft(be, $state.snapshot(draft!));
-    unsent = !(await addSets(be.id, [input.set]));
-    if (!unsent) {
-      dropDraft(be);
-      draft = freshDraft(be);
-    }
-    busy = false;
+  // The sets show at once and the next row starts from them.
+  function log(sets: SetInput[]) {
+    addSets(be, sets);
+    dropDraft(be);
+    draft = freshDraft(shownExercise(be.id) ?? be);
   }
 
-  async function addQuick(e: SubmitEvent) {
+  function addSet() {
+    const input = draftInput(draft!, fields);
+    invalid = input.ok ? null : input.field;
+    if (input.ok) log([input.set]);
+  }
+
+  function addQuick(e: SubmitEvent) {
     e.preventDefault();
     const sets = parseQuickEntry(quick, fields);
     quickInvalid = sets === null;
-    if (!sets || busy) return;
-    busy = true;
-    if (await addSets(be.id, sets)) {
-      quick = "";
-      dropDraft(be);
-      draft = freshDraft(be);
-    }
-    busy = false;
+    if (!sets) return;
+    log(sets);
+    quick = "";
   }
 
   // "Rückgängig" on a test value a set produced: the sets stay, the session is loaded again without the value.
@@ -103,7 +98,7 @@
     <span>Max</span><span></span>
   </div>
   {#each be.sets as set, i (set.id)}
-    <LoggedSet {set} blockExerciseId={be.id} {fields} index={i + 1} label="{tag ? `${tag} ` : ''}Satz {i + 1}" />
+    <LoggedSet {set} {be} unsent={unsentIds.has(set.id)} index={i + 1} label="{tag ? `${tag} ` : ''}Satz {i + 1}" />
   {/each}
   {#if draft}
     <SetRow
@@ -116,8 +111,6 @@
       draft
       due={highlight}
       {invalid}
-      unsaved={unsent}
-      onretry={addSet}
       onchange={() => keepDraft(be, $state.snapshot(draft!))}
       oninput={() => keepDraft(be, $state.snapshot(draft!))}
     />
@@ -128,7 +121,7 @@
 </div>
 
 <div class="actions" class:compact>
-  <button type="button" class="btn" class:strong={!compact} disabled={busy} onclick={addSet}>
+  <button type="button" class="btn" class:strong={!compact} onclick={addSet}>
     <Icon name="plus" size={18} />Satz
   </button>
   {#if !compact && quickExample}

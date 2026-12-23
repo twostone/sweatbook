@@ -4,7 +4,7 @@
   import * as api from "./api";
   import { fromLocalInput, toLocalInput } from "./logic/dates";
   import { goUp, paths } from "./router.svelte";
-  import { app, changeSession, closeSheet, closeSheetThen, guard } from "./store.svelte";
+  import { app, changeSession, closeSheet, closeSheetThen, deleteSession } from "./store.svelte";
   import type { PlannedAfterDelete, SessionPlan, SessionTree } from "./types";
 
   // Title, start time and note of a session; deleting it.
@@ -42,13 +42,7 @@
   }
 
   async function remove() {
-    if (
-      await guard(async () => {
-        await api.deleteSession(session.id, deletion ? planned : undefined);
-      })
-    ) {
-      closeSheetThen(() => goUp(paths.start()));
-    }
+    if (await deleteSession(session.id, deletion ? planned : undefined)) closeSheetThen(() => goUp(paths.start()));
   }
 </script>
 

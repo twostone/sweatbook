@@ -2,10 +2,12 @@
   import TopBar from "./TopBar.svelte";
   import Icon from "./Icon.svelte";
   import PlanEditor from "./PlanEditor.svelte";
+  import LoadStatus from "./LoadStatus.svelte";
   import Sheet from "./Sheet.svelte";
   import * as api from "./api";
   import { findPlanned, formatPlanLine, TEST_KIND_NAMES, weekDates } from "./logic/plan";
-  import { goBack, navigate, paths, replace } from "./router.svelte";
+  import { goBack, navigate, pageWatch, paths, replace } from "./router.svelte";
+  import { pageLoad } from "./page-load.svelte";
   import { app, closeSheet, guard, openSheet, startPlanned } from "./store.svelte";
   import type { PlanTarget } from "./logic/plan-edit";
   import type { ProgramTree, SessionSummary } from "./types";
@@ -17,18 +19,17 @@
   let running = $state<SessionSummary | null>(null); // the open session, which "Training starten" ends
   let busy = $state(false);
 
-  $effect(() => {
-    guard(async () => {
-      [program, running] = await Promise.all([
-        api.getProgram(programId),
-        api.listSessions(6).then((list) => list.find((s) => s.ended_at === null) ?? null),
-      ]);
-    });
+  const load = pageLoad(async () => {
+    [program, running] = await Promise.all([
+      api.getProgram(programId),
+      api.listSessions(6).then((list) => list.find((s) => s.ended_at === null) ?? null),
+    ]);
   });
 
   const found = $derived(program ? findPlanned(program.weeks, plannedId) : null);
 
   async function skip(skipped: boolean) {
+    const stillHere = pageWatch();
     busy = true;
     await guard(async () => {
       program = await api.skipPlannedSession(plannedId, skipped);
@@ -36,17 +37,11 @@
     busy = false;
     // Skipping moves on to the next open session (replace: "back" must not return to the skipped one).
     const next = skipped ? program?.next : null;
-    if (next && next.planned_session_id !== plannedId) replace(paths.plannedSession(programId, next.planned_session_id));
+    if (next && stillHere() && next.planned_session_id !== plannedId) replace(paths.plannedSession(programId, next.planned_session_id));
   }
 
   // Small corrections of the plan from the phone; the full editor is the plan grid on a wide screen.
   const edit = (target: PlanTarget) => openSheet({ kind: "plan-edit", target });
-
-  async function start() {
-    busy = true;
-    await startPlanned(plannedId);
-    busy = false;
-  }
 </script>
 
 <div class="page">
@@ -105,12 +100,12 @@
           {#if running && session.state === "open"}
             <span class="muted hint">Die laufende Session „{running.title ?? "Training"}“ wird beendet.</span>
           {/if}
-          <button type="button" class="btn big primary" disabled={busy} onclick={start}><Icon name="plus" />Training starten</button>
+          <button type="button" class="btn big primary" disabled={busy || app.writing} aria-busy={app.writing} onclick={() => startPlanned(plannedId)}><Icon name="plus" />Training starten</button>
         </div>
       {/if}
     </footer>
   {:else}
-    <main><p class="muted">Lade …</p></main>
+    <main>{#if load.done}<p class="empty">Diese Einheit gibt es nicht mehr.</p>{:else}<LoadStatus {load} />{/if}</main>
   {/if}
 </div>
 

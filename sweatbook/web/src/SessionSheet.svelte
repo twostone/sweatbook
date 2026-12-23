@@ -3,8 +3,9 @@
   import Sheet from "./Sheet.svelte";
   import * as api from "./api";
   import { fromLocalInput, toLocalInput } from "./logic/dates";
+  import { mountedWatch } from "./mounted";
   import { goUp, paths } from "./router.svelte";
-  import { app, changeSession, closeSheet, closeSheetThen, deleteSession } from "./store.svelte";
+  import { app, changeSession, closeSheet, closeSheetThen, deleteSession, forgetSession, whileRunning } from "./store.svelte";
   import type { PlannedAfterDelete, SessionPlan, SessionTree } from "./types";
 
   // Title, start time and note of a session; deleting it.
@@ -22,7 +23,7 @@
   let planned = $state<PlannedAfterDelete>("open");
   async function askDelete() {
     try {
-      deletion = session.plan ? ((await api.getSession(session.id)).plan?.deletion ?? null) : null;
+      deletion = session.plan ? ((await whileRunning(() => api.getSession(session.id))).plan?.deletion ?? null) : null;
     } catch {
       deletion = null;
     }
@@ -38,11 +39,20 @@
       return;
     }
     // "" clears the title and note on the server.
-    if (await changeSession(() => api.updateSession(session.id, { title: title.trim(), started_at: started, note: note.trim() }))) closeSheet();
+    if (await changeSession(() => api.updateSession(session.id, { title: title.trim(), started_at: started, note: note.trim() }))) {
+      if (stillOpen()) closeSheet();
+    }
   }
 
+  const stillOpen = mountedWatch();
   async function remove() {
-    if (await deleteSession(session.id, deletion ? planned : undefined)) closeSheetThen(() => goUp(paths.start()));
+    const { id } = session;
+    if (!(await deleteSession(id, deletion ? planned : undefined))) return;
+    if (!stillOpen()) return forgetSession(id);
+    closeSheetThen(() => {
+      goUp(paths.start());
+      forgetSession(id);
+    });
   }
 </script>
 
@@ -68,7 +78,7 @@
           {/if}
         </fieldset>
       {/if}
-      <button type="button" class="btn danger" onclick={remove}>Wirklich löschen</button>
+      <button type="button" class="btn danger" disabled={app.writing} aria-busy={app.writing} onclick={remove}>Wirklich löschen</button>
       <button type="button" class="btn" onclick={() => (confirmDelete = false)}>Abbrechen</button>
     {:else}
       <button type="button" class="btn danger" onclick={askDelete}>Session löschen</button>

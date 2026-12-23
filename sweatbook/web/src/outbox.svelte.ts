@@ -15,6 +15,7 @@ import {
 } from "./logic/outbox";
 import { createSender } from "./logic/sender";
 import { load, save } from "./storage";
+import type { Me } from "./types";
 
 // Sends changes to sets in the background. The queue is kept in localStorage until the server has confirmed it, one
 // queue per user. The rules are in logic/outbox and logic/sender; this file ties them to the browser.
@@ -32,8 +33,8 @@ export const state = {
   },
 };
 
-type Listener = { onChange: () => void; onSent: (operation: Operation) => void };
-let listener: Listener = { onChange: () => {}, onSent: () => {} };
+type Listener = { onChange: () => void; onSent: (operation: Operation) => void; onOtherUser: (me: Me) => void };
+let listener: Listener = { onChange: () => {}, onSent: () => {}, onOtherUser: () => {} };
 export const listen = (l: Listener) => void (listener = l);
 
 const storageKey = () => `outbox:${userId}`;
@@ -96,18 +97,8 @@ export function retryRefused(operationId: string) {
 
 // --- Requests
 
-// Longer than the server's worst stalls, so a slow answer is waited for and only a dead connection is given up.
-const SEND_TIMEOUT_MS = 60_000;
 const HTTP_NOT_FOUND = 404;
 const HTTP_UNAUTHORIZED = 401;
-
-function withTimeout<T>(request: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new ApiError("Keine Antwort.", 0)), SEND_TIMEOUT_MS);
-  });
-  return Promise.race([request, timeout]).finally(() => clearTimeout(timer));
-}
 
 // The page may have started offline with the last known user, or the login may have changed after a 401. Somebody
 // else's session would refuse this queue for good, so ask who it is before the first request.
@@ -116,7 +107,7 @@ async function confirmUser() {
   if (userConfirmed) return;
   const me = await api.getMe();
   if (me.id !== userId) {
-    location.reload(); // starts over as the new user; this queue waits for its owner
+    listener.onOtherUser(me); // starts over as the new user; this queue waits for its owner
     throw new ApiError("Anderer Nutzer.", HTTP_UNAUTHORIZED);
   }
   userConfirmed = true;
@@ -124,8 +115,8 @@ async function confirmUser() {
 
 async function send(operation: Operation) {
   try {
-    await withTimeout(confirmUser());
-    await withTimeout(request(operation));
+    await confirmUser();
+    await request(operation);
   } catch (e) {
     if (e instanceof ApiError && e.status === HTTP_UNAUTHORIZED) userConfirmed = false;
     throw e;

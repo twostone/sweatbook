@@ -1,5 +1,6 @@
 // Small JSON store in localStorage for what must survive a dead spot or a reload: the outbox, half-typed set rows and
-// the last loaded session. Every access is guarded: private mode, a full or blocked storage must never break the app.
+// the copies of server data (copies.ts). Every access is guarded: private mode, a full or blocked storage must never
+// break the app.
 
 const PREFIX = "sweatbook:";
 

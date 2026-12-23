@@ -2,8 +2,9 @@
   import TopBar from "./TopBar.svelte";
   import ExerciseForm from "./ExerciseForm.svelte";
   import * as api from "./api";
-  import { goUp, paths, replace } from "./router.svelte";
-  import { app } from "./store.svelte";
+  import { nameKey } from "./logic/catalog";
+  import { goUp, pageWatch, paths, replace } from "./router.svelte";
+  import { app, loadCatalog, rememberExercise, writeOnce } from "./store.svelte";
   import type { Exercise, ExerciseInput } from "./types";
 
   // Makes a new catalog exercise. From the "add exercise" sheet it returns there (its history entry lies right below)
@@ -21,7 +22,14 @@
   }
 
   async function save(input: ExerciseInput) {
-    backWith(await api.createExercise(input));
+    const stillHere = pageWatch();
+    const find = async () => {
+      await loadCatalog();
+      return app.catalog?.find((e) => nameKey(e.name) === nameKey(input.name)) ?? null;
+    };
+    const created = await writeOnce("exercise", () => api.createExercise(input), find);
+    rememberExercise(created);
+    if (stillHere()) backWith(created);
   }
 
   // A similar one is what was meant: pick it in the sheet, or open it from the catalog instead of this form.

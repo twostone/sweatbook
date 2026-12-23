@@ -39,6 +39,19 @@ const MESSAGES: Record<string, string> = {
 };
 
 const OFFLINE_MESSAGE = "Keine Verbindung. Die Eingaben bleiben auf dem Handy gespeichert.";
+const READ_OFFLINE_MESSAGE = "Keine Verbindung zum Server.";
+const READ_TIMEOUT_MESSAGE = "Der Server antwortet gerade nicht.";
+const WRITE_TIMEOUT_MESSAGE = "Der Server hat nicht rechtzeitig geantwortet. Vielleicht ist es trotzdem gespeichert: bitte erst nachsehen, dann wiederholen.";
+
+// How long a request may take. Reads give up early, a stored copy or "Erneut versuchen" is the better answer then. Writes wait
+// longer: after giving up it is unknown whether the server still finishes them. An import writes a whole program.
+const READ_TIMEOUT_MS = 10_000;
+const WRITE_TIMEOUT_MS = 20_000;
+const IMPORT_TIMEOUT_MS = 60_000;
+// Changes to sets go out in the background (outbox.svelte.ts) and nobody waits: longer than the server's worst stalls, so
+// only a dead connection is given up.
+const SET_TIMEOUT_MS = 60_000;
+
 // A gateway answering for an unreachable app (HA ingress, the Vite proxy) counts as no connection, like a dead spot.
 const GATEWAY_ERRORS = [502, 503, 504];
 
@@ -55,33 +68,39 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let res: Response;
+// The signal also ends reading the body, so an answer that stalls halfway counts as no answer.
+async function request<T>(method: string, path: string, body?: unknown, timeoutMs = method === "GET" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS): Promise<T> {
+  const signal = AbortSignal.timeout(timeoutMs);
+  const [offlineMessage, timeoutMessage] = method === "GET" ? [READ_OFFLINE_MESSAGE, READ_TIMEOUT_MESSAGE] : [OFFLINE_MESSAGE, WRITE_TIMEOUT_MESSAGE];
   try {
-    res = await fetch(new URL(path, document.baseURI), {
+    const res = await fetch(new URL(path, document.baseURI), {
       method,
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
-  } catch {
-    throw new ApiError(OFFLINE_MESSAGE, 0);
+    if (!res.ok) throw await errorOf(res, offlineMessage);
+    return (res.status === 204 ? undefined : await res.json()) as T;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError(signal.aborted ? timeoutMessage : offlineMessage, 0); // aborted, not the error's name: older WebViews name it differently
   }
-  if (!res.ok) {
-    const data = ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown>;
-    const code = typeof data.error === "string" ? data.error : "";
-    const message =
-      MESSAGES[code] ??
-      (GATEWAY_ERRORS.includes(res.status) ? OFFLINE_MESSAGE : null) ??
-      (res.status === 400
-        ? "Eingabe ungültig."
-        : res.status === 401
-          ? "Kein Nutzer: Die App läuft nur über Home Assistant."
-          : res.status === 404
-            ? "Nicht gefunden. Bitte neu laden."
-            : "Unerwarteter Fehler.");
-    throw new ApiError(message, res.status, data);
-  }
-  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+async function errorOf(res: Response, offlineMessage: string): Promise<ApiError> {
+  const data = ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  const code = typeof data.error === "string" ? data.error : "";
+  const message =
+    MESSAGES[code] ??
+    (GATEWAY_ERRORS.includes(res.status) ? offlineMessage : null) ??
+    (res.status === 400
+      ? "Eingabe ungültig."
+      : res.status === 401
+        ? "Kein Nutzer: Die App läuft nur über Home Assistant."
+        : res.status === 404
+          ? "Nicht gefunden. Bitte neu laden."
+          : "Unerwarteter Fehler.");
+  return new ApiError(message, res.status, data);
 }
 
 const enc = encodeURIComponent;
@@ -95,8 +114,8 @@ export const listTokens = () => request<ApiToken[]>("GET", "api/tokens");
 export const createToken = (name: string, scope: TokenScope) => request<CreatedToken>("POST", "api/tokens", { name, scope });
 export const revokeToken = (id: string) => request<void>("DELETE", `api/tokens/${enc(id)}`);
 
-// Catalog incl. archived ones, searched over names and aliases, recently used first.
-export const listExercises = (q = "") => request<Exercise[]>("GET", q ? `api/exercises?q=${enc(q)}` : "api/exercises");
+// The whole catalog incl. archived ones; the client searches it itself (searchCatalog in logic/catalog.ts).
+export const listExercises = () => request<Exercise[]>("GET", "api/exercises");
 export const createExercise = (e: ExerciseInput) => request<Exercise>("POST", "api/exercises", e);
 export const getExercise = (id: string) => request<Exercise>("GET", `api/exercises/${enc(id)}`);
 // Fields left out stay; `aliases` replaces the whole list.
@@ -131,7 +150,7 @@ export const setBlockOrder = (sessionId: string, blockIds: string[]) =>
 export const addExerciseToBlock = (blockId: string, exerciseId: string) =>
   request<SessionTree>("POST", `api/blocks/${enc(blockId)}/exercises`, { exercise_id: exerciseId });
 export const addRound = (blockId: string, sets: (NewSet & { block_exercise_id: string })[]) =>
-  request<SessionTree>("POST", `api/blocks/${enc(blockId)}/rounds`, { sets });
+  request<SessionTree>("POST", `api/blocks/${enc(blockId)}/rounds`, { sets }, SET_TIMEOUT_MS);
 export const deleteBlock = (blockId: string) => request<SessionTree>("DELETE", `api/blocks/${enc(blockId)}`);
 export const updateBlockExercise = (blockExerciseId: string, patch: { note?: string | null; exercise_id?: string }) =>
   request<SessionTree>("PATCH", `api/block-exercises/${enc(blockExerciseId)}`, patch);
@@ -139,13 +158,14 @@ export const removeBlockExercise = (blockExerciseId: string) =>
   request<SessionTree>("DELETE", `api/block-exercises/${enc(blockExerciseId)}`);
 
 export const addSets = (blockExerciseId: string, sets: NewSet[]) =>
-  request<SetLog[]>("POST", `api/block-exercises/${enc(blockExerciseId)}/sets`, { sets });
-export const updateSet = (id: string, s: SetInput) => request<SetLog>("PATCH", `api/sets/${enc(id)}`, s);
-export const deleteSet = (id: string) => request<void>("DELETE", `api/sets/${enc(id)}`);
+  request<SetLog[]>("POST", `api/block-exercises/${enc(blockExerciseId)}/sets`, { sets }, SET_TIMEOUT_MS);
+export const updateSet = (id: string, s: SetInput) => request<SetLog>("PATCH", `api/sets/${enc(id)}`, s, SET_TIMEOUT_MS);
+export const deleteSet = (id: string) => request<void>("DELETE", `api/sets/${enc(id)}`, undefined, SET_TIMEOUT_MS);
 
 export const listPrograms = () => request<ProgramSummary[]>("GET", "api/programs");
 // dryRun: the server checks the file and reports what it would create, without creating it.
-export const importProgram = (file: unknown, dryRun: boolean) => request<ImportResult>("POST", "api/programs/import", { file, dry_run: dryRun });
+export const importProgram = (file: unknown, dryRun: boolean) => 
+  request<ImportResult>("POST", "api/programs/import", { file, dry_run: dryRun }, IMPORT_TIMEOUT_MS);
 export const getProgram = (id: string) => request<ProgramTree>("GET", `api/programs/${enc(id)}`);
 // skipped: true skips the planned session, false takes it back.
 export const skipPlannedSession = (id: string, skipped: boolean) =>

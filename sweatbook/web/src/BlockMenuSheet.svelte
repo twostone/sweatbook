@@ -1,9 +1,10 @@
 <script lang="ts">
   import Sheet from "./Sheet.svelte";
   import { touches } from "./logic/outbox";
+  import { mountedWatch } from "./mounted";
   import { state as outbox } from "./outbox.svelte";
   import { goUp, paths } from "./router.svelte";
-  import { closeSheet, closeSheetThen, deleteBlock, openSheet, removeBlockExercise } from "./store.svelte";
+  import { app, closeSheet, closeSheetThen, deleteBlock, openSheet, removeBlockExercise } from "./store.svelte";
   import type { SessionTree } from "./types";
 
   // The "…" menu of a block: make it a superset, replace or take out an exercise, remove the block.
@@ -19,16 +20,18 @@
   const replaceExercise = (blockExerciseId: string) =>
     openSheet({ kind: "add-exercise", target: { sessionId: session.id, blockId, openAfter: false, replace: blockExerciseId }, query: "" });
 
+  const stillOpen = mountedWatch();
+
   // Taking out the last exercise removes the block (server rule), so the page goes back to the overview then.
   async function removeExercise(blockExerciseId: string) {
     const last = block?.exercises.length === 1;
-    if (!(await removeBlockExercise(blockExerciseId))) return;
+    if (!(await removeBlockExercise(session.id, blockExerciseId)) || !stillOpen()) return;
     if (last) closeSheetThen(() => goUp(paths.session(session.id)));
     else closeSheet();
   }
 
   async function removeBlock() {
-    if (block && (await deleteBlock(block))) closeSheetThen(() => goUp(paths.session(session.id)));
+    if (block && (await deleteBlock(session.id, block)) && stillOpen()) closeSheetThen(() => goUp(paths.session(session.id)));
   }
 </script>
 
@@ -41,12 +44,12 @@
       {/each}
       {#if block.type === "superset"}
         {#each block.exercises as be, i (be.id)}
-          <button type="button" class="btn" onclick={() => removeExercise(be.id)}>A{i + 1} {be.exercise.name} entfernen</button>
+          <button type="button" class="btn" disabled={app.writing} onclick={() => removeExercise(be.id)}>A{i + 1} {be.exercise.name} entfernen</button>
         {/each}
       {/if}
       {#if confirmRemove}
         <p class="warn">{setCount ? `Der Block hat ${setCount} ${setCount === 1 ? "Satz" : "Sätze"}, sie werden mit gelöscht.` : "Block entfernen?"}</p>
-        <button type="button" class="btn danger" onclick={removeBlock}>Wirklich entfernen</button>
+        <button type="button" class="btn danger" disabled={app.writing} aria-busy={app.writing} onclick={removeBlock}>Wirklich entfernen</button>
       {:else}
         <button type="button" class="btn danger" onclick={() => (confirmRemove = true)}>Aus der Session entfernen</button>
       {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
+  import ProgressBar from "./ProgressBar.svelte";
   import { app, closeSheet, dismissError } from "./store.svelte";
 
   let { title, children }: { title: string; children: Snippet } = $props();
@@ -15,11 +16,13 @@
 <dialog
   bind:this={dlg}
   aria-labelledby="sheet-title"
+  aria-busy={app.running > 0}
   onclose={closeSheet}
   onclick={(e) => {
     if (e.target === dlg) dlg.close();
   }}
 >
+  <ProgressBar />
   <div class="sheet">
     <div class="head">
       <h2 id="sheet-title" class="display">{title}</h2>

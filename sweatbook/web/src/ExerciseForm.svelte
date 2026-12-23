@@ -1,11 +1,11 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
-  import * as api from "./api";
   import { ApiError } from "./api";
   import { addAlias, similarExercises } from "./logic/catalog";
   import { cycleRole, MUSCLE_LABELS, MUSCLES, roleOf } from "./logic/muscles";
-  import { guard } from "./store.svelte";
+  import { pageLoad } from "./page-load.svelte";
+  import { app, guard, loadCatalog } from "./store.svelte";
   import { VALUE_FIELDS, type Exercise, type ExerciseInput, type Field, type Muscles } from "./types";
 
   // The fields of a catalog exercise, for "Übung anlegen" and the detail page. Warns about similar names while typing;
@@ -34,7 +34,6 @@
   let note = $state(start.note ?? "");
   let muscles = $state<Muscles>({ primary: [...(start.muscles?.primary ?? [])], secondary: [...(start.muscles?.secondary ?? [])] });
   const ROLE_TEXT = { primary: "primär", secondary: "sekundär" } as const;
-  let catalog = $state<Exercise[]>([]);
   let takenBy = $state<string | null>(null);
   let busy = $state(false);
 
@@ -54,13 +53,9 @@
   const hasValueField = $derived(fields.some((f) => VALUE_FIELDS.includes(f)));
   let fieldInUse = $state<string | null>(null);
 
-  $effect(() => {
-    guard(async () => {
-      catalog = await api.listExercises();
-    });
-  });
-
-  const similar = $derived(similarExercises(catalog, name, exceptId));
+  // Only for the hint about similar names: without the catalog the form works all the same.
+  pageLoad(loadCatalog, () => app.catalog !== null);
+  const similar = $derived(similarExercises(app.catalog ?? [], name, exceptId));
 
   function takeAlias() {
     aliases = addAlias(aliases, aliasText, name);

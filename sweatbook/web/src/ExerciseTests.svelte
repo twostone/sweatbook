@@ -4,6 +4,8 @@
   import { parseDistance, parseDuration, parseKg, parseReps, durationInput } from "./logic/numbers";
   import { formatTest, TEST_KIND_NAMES } from "./logic/plan";
   import { rowFields } from "./logic/set-row";
+  import LoadStatus from "./LoadStatus.svelte";
+  import { pageLoad } from "./page-load.svelte";
   import { guard } from "./store.svelte";
   import type { Exercise, ExerciseTest, TestKind } from "./types";
 
@@ -18,10 +20,8 @@
   let text = $state({ kg: "", reps: "", dist: "", time: "" });
   let invalid = $state(false);
 
-  $effect(() => {
-    guard(async () => {
-      tests = await api.listTests(exercise.id);
-    });
+  const load = pageLoad(async () => {
+    tests = await api.listTests(exercise.id);
   });
 
   const fields = $derived(rowFields(exercise.fields));
@@ -63,7 +63,7 @@
       <button type="button" class="link-btn" aria-label="Testwert vom {t.tested_on} löschen" onclick={() => remove(t.id)}>Löschen</button>
     </div>
   {:else}
-    <p class="muted none">Noch keine Testwerte.</p>
+    {#if load.done}<p class="muted none">Noch keine Testwerte.</p>{:else}<LoadStatus {load} />{/if}
   {/each}
 </div>
 {#if adding}

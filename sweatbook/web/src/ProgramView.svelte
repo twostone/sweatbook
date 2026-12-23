@@ -5,7 +5,9 @@
   import * as api from "./api";
   import type { PlanTarget } from "./logic/plan-edit";
   import { currentWeek, formatPlanLine, clusterProgress, formatTest, groupWeeksByPhase, stateText, TEST_KIND_NAMES, weekDates } from "./logic/plan";
-  import { goUp, navigate, paths } from "./router.svelte";
+  import { goUp, navigate, pageWatch, paths } from "./router.svelte";
+  import LoadStatus from "./LoadStatus.svelte";
+  import { pageLoad } from "./page-load.svelte";
   import Sheet from "./Sheet.svelte";
   import { app, closeSheet, closeSheetThen, guard, openSheet } from "./store.svelte";
   import type { ProgramTree } from "./types";
@@ -16,10 +18,8 @@
   let { programId }: { programId: string } = $props();
   let program = $state<ProgramTree | null>(null);
 
-  $effect(() => {
-    guard(async () => {
-      program = await api.getProgram(programId);
-    });
+  const load = pageLoad(async () => {
+    program = await api.getProgram(programId);
   });
 
   const current = $derived(program ? currentWeek(program.weeks) : null);
@@ -47,10 +47,11 @@
   let confirmingLeave = $state(false);
   let leaving = $state(false);
   async function leave() {
+    const stillHere = pageWatch();
     leaving = true;
     const ok = await guard(() => api.leaveProgram(programId));
     leaving = false;
-    if (ok) closeSheetThen(() => goUp(paths.programs()));
+    if (ok && stillHere()) closeSheetThen(() => goUp(paths.programs()));
   }
 
   let selected = $state<PlanTarget | null>(null);
@@ -241,7 +242,7 @@
       {@render testsCard(program)}
     </main>
   {:else}
-    <main><p class="muted">Lade …</p></main>
+    <main><LoadStatus {load} /></main>
   {/if}
 </div>
 

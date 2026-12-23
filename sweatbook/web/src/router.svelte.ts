@@ -44,6 +44,12 @@ export function goBack(fallback: string) {
   history.go(-1);
 }
 
+// Whether the user is still on the page where something was started: a late answer must not pull them away from another one.
+export function pageWatch(): () => boolean {
+  const hash = location.hash;
+  return () => location.hash === hash;
+}
+
 window.addEventListener("popstate", () => {
   if (trail.at(-1) === location.hash) trail.pop(); // the user went back up on their own
 });

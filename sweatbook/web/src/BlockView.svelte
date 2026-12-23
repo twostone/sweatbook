@@ -104,7 +104,7 @@
         </button>
       {:else}
         <button type="button" class="btn big grow two-line" onclick={addAfter}>Übung hinzufügen</button>
-        <button type="button" class="btn big primary grow two-line" onclick={() => finishSession(session)}>
+        <button type="button" class="btn big primary grow two-line" disabled={app.writing} aria-busy={app.writing} onclick={() => finishSession(session)}>
           {session.ended_at === null ? "Session beenden" : "Fertig"}
         </button>
       {/if}

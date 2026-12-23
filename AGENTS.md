@@ -148,7 +148,9 @@ set_log         Satz: weight_kg (null = Körpergewicht), reps, duration_s, dista
 - Erlaubt: `CHECK`, Fremdschlüssel mit `ON DELETE`, `ON CONFLICT … DO UPDATE`, `RETURNING`.
 - Einzige bewusste Ausnahme: `STRICT`-Tabellen (beim Umzug wird die DDL ohnehin neu geschrieben).
 - Die Nutzertabelle heißt `app_user`: `user` ist in Postgres reserviert.
-- Laufzeit-Einstellungen in `openDb`: `PRAGMA foreign_keys = ON` (sonst prüft SQLite keine Fremdschlüssel) und WAL.
+- Laufzeit-Einstellungen in `openDb`: `PRAGMA foreign_keys = ON` (sonst prüft SQLite keine Fremdschlüssel), WAL und
+  `synchronous = NORMAL`: kein Warten auf die SD-Karte bei jedem Commit (es blockiert die ganze App). Ein Stromausfall kann
+  die letzten Commits kosten, die Datenbank bleibt konsistent.
 - **Schema nur über Migrationen ändern:** an `MIGRATIONS` in `src/db.ts` **anhängen**, nie ändern oder umsortieren.
   Version = Position, festgehalten in `schema_migrations` (wie dbmate). Neue Migrationen mit einem Test gegen eine
   Datenbank im alten Stand.

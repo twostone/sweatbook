@@ -351,7 +351,13 @@ export function openDb(path: string): Db {
   const db = new DatabaseSync(path);
   // Runtime settings, not schema: without foreign_keys SQLite does not check references at all.
   db.exec("PRAGMA foreign_keys = ON");
-  if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
+  if (path !== ":memory:") {
+    db.exec("PRAGMA journal_mode = WAL");
+    // FULL (the default) waits for the disk on every commit, and node:sqlite blocks the whole app meanwhile: too long
+    // on a slow SD card. NORMAL syncs only at checkpoints. The database stays consistent; a power cut may cost the
+    // latest commits.
+    db.exec("PRAGMA synchronous = NORMAL");
+  }
   migrate(db);
   return db;
 }

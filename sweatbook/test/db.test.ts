@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { migrate, MIGRATIONS, openDb, schemaVersion } from "../src/db.ts";
 
@@ -9,6 +12,19 @@ test("migrations: fresh database is at the latest version, recorded in schema_mi
   const rows = db.prepare("SELECT version, applied_at FROM schema_migrations ORDER BY version").all() as { version: number; applied_at: string }[];
   assert.deepEqual(rows.map((r) => r.version), MIGRATIONS.map((_, i) => i + 1));
   assert.match(rows[0]!.applied_at, /^\d{4}-\d{2}-\d{2}T.*Z$/);
+});
+
+test("openDb: a database file uses WAL and does not wait for the disk on every commit", () => {
+  const SYNCHRONOUS_NORMAL = 1;
+  const dir = mkdtempSync(join(tmpdir(), "sweatbook-"));
+  const db = openDb(join(dir, "test.db"));
+  try {
+    assert.deepEqual({ ...db.prepare("PRAGMA journal_mode").get() }, { journal_mode: "wal" });
+    assert.deepEqual({ ...db.prepare("PRAGMA synchronous").get() }, { synchronous: SYNCHRONOUS_NORMAL });
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true });
+  }
 });
 
 test("migrations: running again changes nothing, only new entries are applied", () => {

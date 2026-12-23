@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.16.0](https://github.com/twostone/sweatbook/compare/v1.15.0...v1.16.0) (2026-12-23)
+
+
+### Neu
+
+* Sätze im Hintergrund senden, ohne auf das Netz zu warten ([#75](https://github.com/twostone/sweatbook/issues/75)) ([6b2b924](https://github.com/twostone/sweatbook/commit/6b2b9246d1d15408649e7ba00c67a8497d23c83a))
+* schneller laden, Zeitlimits und sichtbares Warten bei schlechtem Netz ([#74](https://github.com/twostone/sweatbook/issues/74)) ([d0c7d4b](https://github.com/twostone/sweatbook/commit/d0c7d4b0e751a207562c95ed0237196e089e1b12))
+
+
+### Behoben
+
+* beim Speichern nicht mehr auf die SD-Karte warten ([#73](https://github.com/twostone/sweatbook/issues/73)) ([682f525](https://github.com/twostone/sweatbook/commit/682f525f54d26fd94e1488ab95f6ed1f925718ab))
+
 ## [1.15.0](https://github.com/twostone/sweatbook/compare/v1.14.0...v1.15.0) (2026-12-03)
 
 

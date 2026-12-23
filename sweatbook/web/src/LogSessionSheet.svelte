@@ -24,7 +24,7 @@
     <input id="log-start" class="field" type="datetime-local" required bind:value={startedAt} />
     <label class="label" for="log-title">Titel</label>
     <input id="log-title" class="field" placeholder="Training" maxlength="100" bind:value={title} />
-    <button type="submit" class="btn big primary">Anlegen</button>
+    <button type="submit" class="btn big primary" disabled={app.writing} aria-busy={app.writing}>Anlegen</button>
   </form>
 </Sheet>
 

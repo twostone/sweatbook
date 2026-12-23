@@ -22,7 +22,7 @@
   <form class="form" onsubmit={save}>
     <label class="label" for="planned-start">Beginn</label>
     <input id="planned-start" class="field" type="datetime-local" required bind:value={startedAt} />
-    <button type="submit" class="btn big primary">Anlegen</button>
+    <button type="submit" class="btn big primary" disabled={app.writing} aria-busy={app.writing}>Anlegen</button>
   </form>
 </Sheet>
 

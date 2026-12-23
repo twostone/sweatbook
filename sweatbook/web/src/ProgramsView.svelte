@@ -2,15 +2,16 @@
   import TopBar from "./TopBar.svelte";
   import Icon from "./Icon.svelte";
   import * as api from "./api";
-  import { goUp, navigate, paths } from "./router.svelte";
+  import { goUp, navigate, pageWatch, paths } from "./router.svelte";
+  import { pageLoad } from "./page-load.svelte";
   import { guard } from "./store.svelte";
+  import LoadStatus from "./LoadStatus.svelte";
   import DuplicateForm from "./DuplicateForm.svelte";
   import { PROGRAM_NAME_MAX, joinStartDate } from "./logic/plan";
   import type { ProgramSummary } from "./types";
 
   // The programs (plans): progress and the next workout. Opening one shows its weeks.
   let programs = $state<ProgramSummary[]>([]);
-  let loaded = $state(false);
 
   // A new empty program: name and the Monday of week 1 (the coming one by default).
   let creating = $state(false);
@@ -18,18 +19,17 @@
   let newStart = $state(joinStartDate(1));
   let busy = $state(false);
   async function create() {
+    const stillHere = pageWatch();
     busy = true;
     await guard(async () => {
       const created = await api.createProgram(newName.trim(), newStart);
-      navigate(paths.program(created.id));
+      if (stillHere()) navigate(paths.program(created.id));
     });
     busy = false;
   }
 
-  $effect(() => {
-    guard(async () => {
-      programs = await api.listPrograms();
-    }).then(() => (loaded = true));
+  const load = pageLoad(async () => {
+    programs = await api.listPrograms();
   });
 
   const active = $derived(programs.filter((p) => p.joined && !p.archived));
@@ -50,10 +50,11 @@
     joinStart = joinStartDate(entryWeek(p, entryId));
   }
   async function join(p: ProgramSummary) {
+    const stillHere = pageWatch();
     busy = true;
     await guard(async () => {
       await api.joinProgram(p.id, joinStart, entryId || undefined);
-      navigate(paths.program(p.id));
+      if (stillHere()) navigate(paths.program(p.id));
     });
     busy = false;
   }
@@ -96,7 +97,7 @@
     {#each active as p (p.id)}
       {@render card(p)}
     {:else}
-      {#if loaded}<p class="muted none">Noch kein Plan. Importiere eine Plandatei.</p>{/if}
+      {#if load.done}<p class="muted none">Noch kein Plan. Importiere eine Plandatei.</p>{:else}<LoadStatus {load} />{/if}
     {/each}
     {#if offered.length}
       <h2 class="label section">Geteilt</h2>

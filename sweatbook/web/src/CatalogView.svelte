@@ -1,25 +1,19 @@
 <script lang="ts">
   import TopBar from "./TopBar.svelte";
   import Icon from "./Icon.svelte";
-  import * as api from "./api";
-  import { matches } from "./logic/catalog";
+  import LoadStatus from "./LoadStatus.svelte";
+  import { searchCatalog } from "./logic/catalog";
   import { formatShortDate } from "./logic/format";
   import { goUp, navigate, paths } from "./router.svelte";
-  import { guard } from "./store.svelte";
+  import { pageLoad } from "./page-load.svelte";
+  import { app, loadCatalog } from "./store.svelte";
   import type { Exercise } from "./types";
 
   // The whole catalog: search, open an exercise, make a new one. Archived ones come last, apart.
-  let catalog = $state<Exercise[]>([]);
   let query = $state("");
-  let loaded = $state(false);
+  const load = pageLoad(loadCatalog, () => app.catalog !== null);
 
-  $effect(() => {
-    guard(async () => {
-      catalog = await api.listExercises();
-    }).then(() => (loaded = true));
-  });
-
-  const found = $derived(catalog.filter((e) => matches(e, query)));
+  const found = $derived(searchCatalog(app.catalog ?? [], query));
   const active = $derived(found.filter((e) => !e.archived));
   const archived = $derived(found.filter((e) => e.archived));
 
@@ -54,7 +48,11 @@
       {#each active as e (e.id)}
         {@render row(e)}
       {:else}
-        {#if loaded}<p class="muted none">{query.trim() ? "Keine Übung gefunden." : "Der Katalog ist noch leer."}</p>{/if}
+        {#if app.catalog === null}
+          <LoadStatus {load} />
+        {:else}
+          <p class="muted none">{query.trim() ? "Keine Übung gefunden." : "Der Katalog ist noch leer."}</p>
+        {/if}
       {/each}
     </div>
     {#if archived.length}

@@ -283,6 +283,9 @@ textarea.field {
   flex: 1;
 }
 .notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 12px 8px;
   padding: 10px 14px;
   border-radius: var(--radius-field);
@@ -290,6 +293,9 @@ textarea.field {
   color: var(--muted);
   font-weight: 600;
   font-size: 14px;
+}
+.notice .link-btn {
+  white-space: nowrap;
 }
 .empty {
   padding: 24px 4px;

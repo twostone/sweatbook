@@ -1,38 +1,24 @@
 <script lang="ts">
   import ProfileLink from "./ProfileLink.svelte";
   import Icon from "./Icon.svelte";
+  import LoadStatus from "./LoadStatus.svelte";
   import SessionRow from "./SessionRow.svelte";
   import { formatSessionDate } from "./logic/format";
   import { navigate, paths } from "./router.svelte";
-  import * as api from "./api";
   import { weekDates } from "./logic/plan";
-  import { app, guard, openSheet, refreshSessions, startSession } from "./store.svelte";
-  import type { ProgramSummary } from "./types";
+  import { pageLoad } from "./page-load.svelte";
+  import { app, loadStart, openSheet, startSession } from "./store.svelte";
 
   // Start: carry on with the open session, start a new one or enter a past one, the latest sessions, and the way to
   // the history and the catalog.
-  $effect(() => {
-    refreshSessions();
-  });
+  const load = pageLoad(loadStart, () => app.sessions !== null);
 
   // Next workout of every followed program: joined and not archived. A shared program the user has not joined stays
   // off the start page. A finished one shows "abgeschlossen" until it is archived on its page.
-  let programs = $state<ProgramSummary[]>([]);
-  $effect(() => {
-    guard(async () => {
-      programs = (await api.listPrograms()).filter((p) => p.joined && !p.archived);
-    });
-  });
+  const programs = $derived(app.programs ?? []);
 
-  const open = $derived(app.sessions.find((s) => s.ended_at === null));
-  const recent = $derived(app.sessions.filter((s) => s !== open));
-  let busy = $state(false);
-
-  async function start() {
-    busy = true;
-    await startSession();
-    busy = false;
-  }
+  const open = $derived(app.sessions?.find((s) => s.ended_at === null));
+  const recent = $derived(app.sessions?.filter((s) => s !== open) ?? []);
 </script>
 
 <div class="page">
@@ -94,6 +80,8 @@
       {#each recent as s (s.id)}
         <SessionRow session={s} />
       {/each}
+    {:else if app.sessions === null}
+      <LoadStatus {load} />
     {:else if !open}
       <p class="empty">Noch keine Sessions.</p>
     {/if}
@@ -103,7 +91,7 @@
   <footer>
     <button type="button" class="btn big side" onclick={() => navigate(paths.catalog())}>Katalog</button>
     <button type="button" class="btn big side" onclick={() => navigate(paths.programs())}>Pläne</button>
-    <button type="button" class="btn big grow" class:primary={!open} disabled={busy} onclick={start}>
+    <button type="button" class="btn big grow" class:primary={!open} disabled={app.writing} aria-busy={app.writing} onclick={startSession}>
       <Icon name="plus" />Neue Session
     </button>
   </footer>

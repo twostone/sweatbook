@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import * as api from "./api";
   import { PROGRAM_NAME_MAX, copyName, copyStartDate } from "./logic/plan";
+  import { pageWatch } from "./router.svelte";
   import { guard } from "./store.svelte";
   import type { OutlineEntry, ProgramSummary, ProgramTree } from "./types";
 
@@ -34,6 +35,7 @@
   }
 
   async function duplicate() {
+    const stillHere = pageWatch();
     busy = true;
     let copy: ProgramTree | null = null;
     await guard(async () => {
@@ -45,7 +47,7 @@
       });
     });
     busy = false;
-    if (copy) oncopy(copy);
+    if (copy && stillHere()) oncopy(copy);
   }
 </script>
 

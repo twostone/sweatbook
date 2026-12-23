@@ -37,9 +37,11 @@ sweatbook/               die App (Docker-Build-Kontext)
   vite.config.ts         Vite und SvelteKit-Konfiguration (SvelteKit 3: keine svelte.config.js), adapter-static -> dist/
   web/                   Frontend: SvelteKit (Svelte 5, Runes) als reine SPA mit Hash-Router, Zustand in store.svelte.ts
     src/TopBar.svelte      Kopfzeile aller Seiten unter dem Start (Zurück, Label, Aktionen) mit ProfileLink; Start und Session haben eigene Köpfe, beide mit ProfileLink
+    src/copies.ts          Kopien von Serverdaten im localStorage (Nutzer, letzte Session, Startlisten, Katalog), gelten nur für den Build, der sie schrieb
+    src/page-load.svelte.ts  `pageLoad`: was eine Seite oder ein Sheet beim Öffnen lädt (Status, „Erneut versuchen“, Offline-Hinweis); LoadStatus.svelte zeigt es, ProgressBar.svelte den Balken
     src/routes/            die Seiten (dünne +page.svelte, die die Views aus src/ einsetzen), +layout.svelte (Rahmen, Sheets)
     static/                favicon.svg, PWA-Manifest und Icons
-    src/logic/             reine Client-Logik ohne DOM (Schnelleingabe, Zeit, Vorbelegung, Weiter-Ziel, Format), getestet
+    src/logic/             reine Client-Logik ohne DOM (Schnelleingabe, Zeit, Vorbelegung, Weiter-Ziel, Format, Katalogsuche, `freshness` = welche Antwort noch gilt, `write-once` = nichts doppelt anlegen), getestet
   examples/              Beispiel-Plandatei für den Import (erfundene Werte)
   test/                  Tests (node:test)
 ```
@@ -282,8 +284,17 @@ Damit bekommt der Release-PR die üblichen Checks; das eingebaute `GITHUB_TOKEN`
   Sheet (`plan-edit` in `SheetState`, der Editor hält nur IDs). Nicht besessene Pläne zeigen unter dem Titel „Geteilt von …“ mit „Plan verlassen“, Kopien „Kopie von …“ (Link nur mit Beitritt), eine Karte „Ohne 1RM …“ verlinkt zu den Übungen, deren 1RM fehlt. „Duplizieren“ (`DuplicateForm.svelte`: Name, „Weiter bei“ als Einstieg, Start, „Original archivieren“; der Einstieg belegt Start (`copyStartDate`) und Archiv-Häkchen vor) steht in den Programmeinstellungen und als „Kopieren“ an geteilten Plänen in der Liste; danach öffnet sich die Kopie. Jede Änderung antwortet mit dem ganzen Programm und ersetzt
   den Zustand; Formular ↔ API-Body und Spannen (`„5–8“`) stehen in `logic/plan-edit.ts` und `logic/range.ts`. Kein Offline-Entwurf für den Plan.
 - **Funkloch:** Ungesendete Satzzeilen liegen in `localStorage` (`drafts.ts`, `storage.ts`, jeder Zugriff in try/catch),
-  die zuletzt geladene Session und der Nutzer als Anzeige-Cache. Keine Warteschlange: Erneut senden macht der Nutzer.
+  Kopien der Serverdaten in `copies.ts`. Keine Warteschlange: Erneut senden macht der Nutzer.
   502–504 zählen wie fehlendes Netz (Ingress erreicht die App nicht).
+- **Kopie zuerst:** Start, Session und Katalog zeigen sofort die gespeicherte Kopie und holen den Stand im Hintergrund. `app.stale` (Offline-Hinweis)
+  gilt nur, wenn das Auffrischen an der Verbindung scheitert. Jeder gezeigte Session-Baum geht durch `setSession`. Ob eine Antwort noch gilt,
+  entscheidet `createFreshness`: Wer Session, Startliste oder Katalog ändert, meldet `changed()`. Alle Kopien gehören dem Nutzer
+  in der Kopie `me`; nennt `GET /api/me` einen anderen, werden sie verworfen und die Seite baut sich neu auf.
+- **Zeitlimits** (`api.ts`): 10 s Lesen, 20 s Schreiben, 60 s Import; ein Ablauf zählt als „keine Verbindung“ (Status 0). Danach ist offen,
+  ob der Server geschrieben hat. Was nicht doppelt passieren darf (Session starten, Übung hinzufügen/ersetzen, Block entfernen, …), läuft über
+  `changeSessionOnce`/`writeOnce`: erst den Stand holen und nachsehen, dann erst neu senden. Neue nicht wiederholbare Schreibaktionen ebenso.
+- **Warten sichtbar machen:** `guard` und `pageLoad` zählen `app.running`; der Balken erscheint nach 300 ms. Navigation nach einer Antwort nur, wenn
+  die Seite (`pageWatch`) bzw. das Sheet (`mountedWatch`) noch da ist.
 - **Client-Logik** ohne DOM gehört nach `web/src/logic/` (Importe dort mit `.ts`-Endung) und bekommt Tests in
   `test/web-*.test.ts`. Typen der API spiegelt `web/src/types.ts`.
 - **Design „sportlich-kräftig“**, helles und dunkles Theme folgen `prefers-color-scheme`; alle Farben als CSS-Variablen

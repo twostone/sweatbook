@@ -3,7 +3,7 @@
   import TopBar from "./TopBar.svelte";
   import { goBack, paths } from "./router.svelte";
   import * as api from "./api";
-  import { app, guard } from "./store.svelte";
+  import { app, guard, setMe } from "./store.svelte";
   import type { Sex } from "./types";
 
   // Which fixed weights plans show: lines with separate weights use the matching one (not set = men's).
@@ -15,7 +15,7 @@
 
   async function choose(sex: Sex) {
     if (app.me?.sex === sex) return;
-    await guard(async () => void (app.me = await api.setSex(sex)));
+    await guard(async () => setMe(await api.setSex(sex)));
   }
 </script>
 

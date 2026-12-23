@@ -8,7 +8,7 @@
   import { barParts, formatWeightedSets, MUSCLE_LABELS, sessionMuscles } from "./logic/muscles";
   import MuscleMap from "./MuscleMap.svelte";
   import { goUp, navigate, paths } from "./router.svelte";
-  import { changeSession, finishSession, openSheet } from "./store.svelte";
+  import { app, changeSession, finishSession, openSheet } from "./store.svelte";
   import type { SessionBlock, SessionTree } from "./types";
 
   // The overview of one session, live or done: a card per block, "Weiter" to the block being worked on.
@@ -56,7 +56,7 @@
       <h1 class="display">{session.title ?? "Training"}</h1>
     </div>
     {#if session.ended_at === null}
-      <button type="button" class="btn pill" onclick={() => finishSession(session)}>Fertig</button>
+      <button type="button" class="btn pill" disabled={app.writing} aria-busy={app.writing} onclick={() => finishSession(session)}>Fertig</button>
     {/if}
     <ProfileLink />
   </header>

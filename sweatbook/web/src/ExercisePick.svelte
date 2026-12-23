@@ -1,23 +1,16 @@
 <script lang="ts">
-  import * as api from "./api";
-  import { guard } from "./store.svelte";
+  import LoadStatus from "./LoadStatus.svelte";
+  import { searchCatalog } from "./logic/catalog";
+  import { pageLoad } from "./page-load.svelte";
+  import { app, loadCatalog } from "./store.svelte";
   import type { Exercise, ExerciseRef } from "./types";
 
   // A search over the catalog that hands back one exercise. Archived ones are left out.
   let { onpick, accept = () => true, label = "Übung suchen" }: { onpick: (e: ExerciseRef) => void; accept?: (e: Exercise) => boolean; label?: string } = $props();
 
   let query = $state("");
-  let results = $state<Exercise[]>([]);
-  let searchNo = 0; // an older answer must not replace a newer one
-
-  $effect(() => {
-    const q = query.trim();
-    const no = ++searchNo;
-    guard(async () => {
-      const found = await api.listExercises(q);
-      if (no === searchNo) results = found.filter((e) => !e.archived && accept(e));
-    });
-  });
+  const load = pageLoad(loadCatalog, () => app.catalog !== null);
+  const results = $derived(searchCatalog(app.catalog ?? [], query).filter((e) => !e.archived && accept(e)));
 </script>
 
 <div class="pick">
@@ -28,7 +21,11 @@
         <button type="button" onclick={() => onpick({ id: e.id, name: e.name, fields: e.fields })}>{e.name}</button>
       </li>
     {:else}
-      <li class="muted none">Keine Übung gefunden.</li>
+      {#if app.catalog === null}
+        <li><LoadStatus {load} /></li>
+      {:else}
+        <li class="muted none">Keine Übung gefunden.</li>
+      {/if}
     {/each}
   </ul>
 </div>

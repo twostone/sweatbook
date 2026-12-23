@@ -3,7 +3,7 @@
   import Icon from "./Icon.svelte";
   import * as api from "./api";
   import { countImport, importErrorText, parseImportFile } from "./logic/import-file";
-  import { goUp, navigate, paths } from "./router.svelte";
+  import { goUp, navigate, pageWatch, paths } from "./router.svelte";
   import { guard } from "./store.svelte";
   import type { ImportResult } from "./types";
 
@@ -45,8 +45,9 @@
   }
 
   async function run() {
+    const stillHere = pageWatch();
     busy = true;
-    if (await send(false)) navigate(paths.programs());
+    if ((await send(false)) && stillHere()) navigate(paths.programs());
     busy = false;
   }
 

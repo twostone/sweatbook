@@ -1,11 +1,13 @@
 <script lang="ts">
   import TopBar from "./TopBar.svelte";
   import ExerciseForm from "./ExerciseForm.svelte";
+  import LoadStatus from "./LoadStatus.svelte";
   import ExerciseTests from "./ExerciseTests.svelte";
   import * as api from "./api";
   import { formatSessionDate, formatSet } from "./logic/format";
-  import { goUp, navigate, paths, replace } from "./router.svelte";
-  import { guard } from "./store.svelte";
+  import { goUp, navigate, pageWatch, paths, replace } from "./router.svelte";
+  import { pageLoad } from "./page-load.svelte";
+  import { forgetExercise, guard, rememberExercise } from "./store.svelte";
   import type { Exercise, ExerciseInput, HistoryEntry } from "./types";
 
   // One catalog exercise: its fields, archive or delete, and every set ever logged with it.
@@ -19,12 +21,15 @@
   let confirmDelete = $state(false);
   const PAGE = 10; // sessions per load of the history
 
-  $effect(() => {
-    guard(async () => {
-      [exercise, entries] = await Promise.all([api.getExercise(exerciseId), api.exerciseHistory(exerciseId, undefined, PAGE)]);
-      more = entries.length === PAGE;
-    });
+  const load = pageLoad(async () => {
+    [exercise, entries] = await Promise.all([api.getExercise(exerciseId), api.exerciseHistory(exerciseId, undefined, PAGE)]);
+    more = entries.length === PAGE;
   });
+
+  function show(saved: Exercise) {
+    exercise = saved;
+    rememberExercise(saved);
+  }
 
   async function loadMore() {
     if (loadingMore) return;
@@ -38,17 +43,20 @@
   }
 
   async function save(input: ExerciseInput) {
-    exercise = await api.updateExercise(exerciseId, input);
+    show(await api.updateExercise(exerciseId, input));
     saved = true;
   }
 
   const setArchived = (archived: boolean) =>
     guard(async () => {
-      exercise = await api.updateExercise(exerciseId, { archived });
+      show(await api.updateExercise(exerciseId, { archived }));
     });
 
   async function remove() {
-    if (await guard(() => api.deleteExercise(exerciseId))) goUp(paths.catalog());
+    const stillHere = pageWatch();
+    if (!(await guard(() => api.deleteExercise(exerciseId)))) return;
+    forgetExercise(exerciseId);
+    if (stillHere()) goUp(paths.catalog());
   }
 </script>
 
@@ -119,6 +127,8 @@
       {#if more}
         <button type="button" class="btn" disabled={loadingMore} onclick={loadMore}>Mehr laden</button>
       {/if}
+    {:else}
+      <LoadStatus {load} />
     {/if}
   </main>
 </div>

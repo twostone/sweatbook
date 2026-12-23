@@ -1,7 +1,9 @@
 <script lang="ts">
+  import LoadStatus from "./LoadStatus.svelte";
   import CopyBox from "./CopyBox.svelte";
   import * as api from "./api";
   import { authorizationHeader, mcpCommand, mcpJsonConfig, mcpOAuthCommand, MCP_URL_PLACEHOLDER, scopeLabel, TOKEN_PLACEHOLDER } from "./logic/access";
+  import { pageLoad } from "./page-load.svelte";
   import { guard } from "./store.svelte";
   import type { ApiToken, McpInfo, TokenScope } from "./types";
 
@@ -17,12 +19,9 @@
   const token = $derived(fresh?.token ?? TOKEN_PLACEHOLDER);
   const url = $derived(info?.url ?? MCP_URL_PLACEHOLDER);
 
-  async function load() {
-    await guard(async () => {
-      [tokens, info] = await Promise.all([api.listTokens(), api.getMcpInfo()]);
-    });
-  }
-  void load();
+  const load = pageLoad(async () => {
+    [tokens, info] = await Promise.all([api.listTokens(), api.getMcpInfo()]);
+  });
 
   async function create(e: SubmitEvent) {
     e.preventDefault();
@@ -108,7 +107,7 @@
       <button type="button" class="btn" onclick={() => revoke(t)}>Widerrufen</button>
     </div>
   {:else}
-    <p class="empty">Noch kein Token.</p>
+    {#if load.done}<p class="empty">Noch kein Token.</p>{:else}<LoadStatus {load} />{/if}
   {/each}
 </section>
 

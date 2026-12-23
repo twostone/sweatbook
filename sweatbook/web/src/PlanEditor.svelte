@@ -7,7 +7,7 @@
   import { emptyForm, formFromItem, hasField, itemBody, moved, type ItemForm, type PlanTarget } from "./logic/plan-edit";
   import { formatKg } from "./logic/format";
   import { PROGRAM_NAME_MAX, outlineOf, weekDates } from "./logic/plan";
-  import { goUp, navigate, paths } from "./router.svelte";
+  import { goUp, navigate, pageWatch, paths } from "./router.svelte";
   import { closeSheetThen, guard } from "./store.svelte";
   import type { PlanItem, PlannedSession, PlanPhase, PlanWeek, ProgramTree } from "./types";
 
@@ -47,7 +47,8 @@
 
   let busy = $state(false);
   // After leaving or deleting the program the page is gone: close a sheet first, then go back to the list.
-  const toList = () => closeSheetThen(() => goUp(paths.programs()));
+  const stillHere = pageWatch();
+  const toList = () => stillHere() && closeSheetThen(() => goUp(paths.programs()));
   let confirming = $state(false); // the delete button asks once more
   let duplicating = $state(false);
   async function run(change: () => Promise<ProgramTree>, after?: () => void) {

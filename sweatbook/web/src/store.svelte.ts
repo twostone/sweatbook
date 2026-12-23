@@ -5,8 +5,10 @@ import * as api from "./api";
 import { ApiError } from "./api";
 import { goUp, navigate, paths } from "./router.svelte";
 import { load, save } from "./storage";
+import * as outbox from "./outbox.svelte";
+import * as queued from "./logic/outbox";
 import type { PlanTarget } from "./logic/plan-edit";
-import type { Me, SessionSummary, SessionTree, SetInput, SetLog } from "./types";
+import type { Me, PlannedAfterDelete, SessionBlock, SessionExercise, SessionSummary, SessionTree, SetInput, SetLog } from "./types";
 
 // Where the "add exercise" sheet puts the exercise it is given.
 // blockId null = new block; replace = the block exercise the pick takes the place of (only without sets)
@@ -36,14 +38,34 @@ export const app = $state({
 
 const SESSION_CACHE = "session";
 
+// What the server last said about the session. app.session is always this plus what the outbox still holds.
+let serverSession: SessionTree | null = null;
+// What the outbox got through since the page loaded, see receive.
+const sent: queued.Operation[] = [];
+
+function showSession(tree: SessionTree) {
+  serverSession = tree;
+  app.session = queued.applyOperations(tree, outbox.state.operations);
+}
+
 function setSession(tree: SessionTree) {
-  app.session = tree;
+  showSession(tree);
   app.stale = false;
   save(SESSION_CACHE, tree);
 }
 
+// Asks for a session. The outbox may get a set through while the answer is on its way; whether the answer knows that
+// set is unknown, so everything sent meanwhile is applied to it (twice does no harm).
+async function receive(ask: () => Promise<SessionTree>): Promise<SessionTree> {
+  const before = sent.length;
+  return queued.applyOperations(await ask(), sent.slice(before));
+}
+
+const showOutbox = () => {
+  if (serverSession && serverSession.id === app.session?.id) showSession(serverSession);
+};
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const cacheSession = () => app.session && save(SESSION_CACHE, $state.snapshot(app.session));
 
 // Runs an action and shows its error instead of throwing. Returns success.
 export async function guard(fn: () => Promise<void>): Promise<boolean> {
@@ -69,6 +91,7 @@ export async function init() {
     if (e instanceof ApiError && e.offline) app.me = load<Me>(ME_CACHE);
     if (!app.me) app.error = message(e);
   }
+  if (app.me) outbox.open(app.me.id);
   app.ready = true;
 }
 
@@ -85,11 +108,11 @@ export async function loadSession(id: string) {
   if (app.session?.id !== id) app.session = null;
   try {
     app.error = "";
-    setSession(await api.getSession(id));
+    setSession(await receive(() => api.getSession(id)));
   } catch (e) {
     const cached = load<SessionTree>(SESSION_CACHE);
     if (e instanceof ApiError && e.offline && cached?.id === id) {
-      app.session = cached;
+      showSession(cached);
       app.stale = true; // the offline notice says it all
     } else {
       app.error = message(e);
@@ -98,7 +121,7 @@ export async function loadSession(id: string) {
 }
 
 // Block changes answer with the whole session, which simply replaces what is shown.
-export const changeSession = (fn: () => Promise<SessionTree>) => guard(async () => setSession(await fn()));
+export const changeSession = (fn: () => Promise<SessionTree>) => guard(async () => setSession(await receive(fn)));
 
 export const startSession = () =>
   guard(async () => {
@@ -129,68 +152,69 @@ export const startPlanned = (plannedId: string, startedAt?: string) =>
 // Ends the session now (only if it is still open) and goes to the start.
 export const finishSession = (tree: SessionTree) =>
   guard(async () => {
-    if (tree.ended_at === null) setSession(await api.updateSession(tree.id, { ended_at: new Date().toISOString() }));
+    if (tree.ended_at === null) setSession(await receive(() => api.updateSession(tree.id, { ended_at: new Date().toISOString() })));
     goUp(paths.start());
   });
 
-function exerciseSets(blockExerciseId: string): SetLog[] | null {
-  for (const block of app.session?.blocks ?? []) {
-    for (const be of block.exercises) if (be.id === blockExerciseId) return be.sets;
-  }
-  return null;
-}
+// Taking exercises out of the session (or deleting it) takes their unsent sets along.
+export const deleteBlock = (block: SessionBlock) =>
+  changeSession(async () => {
+    const tree = await api.deleteBlock(block.id);
+    outbox.dropExercises(block.exercises.map((be) => be.id));
+    return tree;
+  });
+export const removeBlockExercise = (blockExerciseId: string) =>
+  changeSession(async () => {
+    const tree = await api.removeBlockExercise(blockExerciseId);
+    outbox.dropExercises([blockExerciseId]);
+    return tree;
+  });
+export const deleteSession = (id: string, planned?: PlannedAfterDelete) =>
+  guard(async () => {
+    await api.deleteSession(id, planned);
+    outbox.dropSession(id);
+  });
 
-// Puts `replacement` (one set, or none to delete) where the set `id` is in the shown session.
-function replaceSet(blockExerciseId: string, id: string, replacement: SetLog[]) {
-  const sets = exerciseSets(blockExerciseId);
-  const index = sets?.findIndex((s) => s.id === id) ?? -1;
-  if (sets && index >= 0) sets.splice(index, 1, ...replacement);
-  cacheSession();
-}
+// Sets never wait for the server: they go through the outbox and show at once.
+export const addSets = (be: SessionExercise, sets: SetInput[]) => outbox.add(queued.addSets(app.session!.id, be, sets));
+export const addRound = (blockId: string, sets: { exercise: SessionExercise; set: SetInput }[]) =>
+  outbox.add(queued.addRound(app.session!.id, blockId, sets));
+export const updateSet = (be: SessionExercise, id: string, set: SetInput) => outbox.add(queued.updateSet(app.session!.id, be, id, set));
+export const deleteSet = (be: SessionExercise, set: SetLog) => outbox.add(queued.deleteSet(app.session!.id, be, set));
 
-function blockExercise(blockExerciseId: string) {
-  for (const block of app.session?.blocks ?? []) {
-    for (const be of block.exercises) if (be.id === blockExerciseId) return be;
-  }
-  return null;
+// The exercise as it is now; a component's own copy only follows with the next update of the page.
+export const shownExercise = (blockExerciseId: string): SessionExercise | undefined =>
+  app.session?.blocks.flatMap((block) => block.exercises).find((be) => be.id === blockExerciseId);
+
+function onSent(operation: queued.Operation) {
+  sent.push(operation);
+  if (serverSession?.id !== operation.sessionId) return;
+  serverSession = queued.applyOperations(serverSession, [operation]);
+  save(SESSION_CACHE, serverSession);
+  showOutbox();
+  if (needsReload(operation)) void reloadQuietly(operation.sessionId);
 }
 
 // A set on a test line of the plan makes (or moves, or removes) a test value on the server, which the set's own answer
-// does not carry: fetch just that part of the session. The set is saved either way, so a failure here stays silent.
-async function refreshTest(blockExerciseId: string) {
-  const shown = blockExercise(blockExerciseId);
-  if (!shown?.planned?.test_kind || !app.session) return;
+// does not carry. Only after the last unsent change: earlier answers would be out of date. The stored copy shown
+// offline is replaced as soon as the outbox shows that the server is back.
+function needsReload(operation: queued.Operation): boolean {
+  const { operations } = outbox.state;
+  if (app.stale && operations.length === 0) return true;
+  return queued.exercisesOf(operation).some((id) => shownExercise(id)?.planned?.test_kind && !queued.touches(operations, id));
+}
+
+// The set is saved either way, so a failure here stays silent.
+async function reloadQuietly(sessionId: string) {
   try {
-    const fresh = (await api.getSession(app.session.id)).blocks.flatMap((b) => b.exercises).find((e) => e.id === blockExerciseId);
-    if (fresh) shown.planned = fresh.planned;
+    const tree = await receive(() => api.getSession(sessionId));
+    if (app.session?.id === sessionId) setSession(tree);
   } catch {
-    // keep the test shown so far
+    // keep what is shown
   }
 }
 
-// Sets answer with themselves only; they are put into the shown session instead of loading it again.
-export const addSets = (blockExerciseId: string, sets: SetInput[]) =>
-  guard(async () => {
-    const created = await api.addSets(blockExerciseId, sets);
-    exerciseSets(blockExerciseId)?.push(...created);
-    await refreshTest(blockExerciseId);
-    cacheSession();
-  });
-
-export const updateSet = (blockExerciseId: string, id: string, patch: SetInput) =>
-  guard(async () => {
-    const updated = await api.updateSet(id, patch);
-    replaceSet(blockExerciseId, id, [updated]);
-    await refreshTest(blockExerciseId);
-  });
-
-export const deleteSet = (blockExerciseId: string, id: string) =>
-  guard(async () => {
-    await api.deleteSet(id);
-    replaceSet(blockExerciseId, id, []);
-    await refreshTest(blockExerciseId);
-  });
-
+outbox.listen({ onChange: showOutbox, onSent });
 
 // Sheets: an open sheet owns one history entry (same URL, SvelteKit's shallow routing), so "back" (Android button or
 // gesture) closes it instead of leaving the page. The sheet lives in that entry's page.state: coming back from

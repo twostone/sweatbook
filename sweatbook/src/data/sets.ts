@@ -1,5 +1,5 @@
 import { isoNow, transaction, type Db } from "../db.ts";
-import { InvalidError, newId, nextPosition, NotFoundError, toBool } from "./common.ts";
+import { ConflictError, InvalidError, newId, nextPosition, NotFoundError, toBool } from "./common.ts";
 import { syncSessionTest } from "./tests.ts";
 import { fieldsOf, FIELDS, SET_COLUMN, VALUE_FIELDS, type Field } from "./exercises.ts";
 
@@ -25,6 +25,9 @@ export type SetInput = {
   is_max?: boolean;
   note?: string | null;
 };
+
+// A new set may carry an id made by the client, so a request whose answer got lost can be sent again.
+export type NewSet = SetInput & { id?: string };
 
 type SetRow = Omit<SetLog, "is_max"> & { is_max: number };
 
@@ -74,9 +77,9 @@ export function ownedBlockExercise(db: Db, userId: string, blockExerciseId: stri
 }
 
 // Inside a transaction of the caller (SQLite has no nested BEGIN).
-export function insertSet(db: Db, owner: OwnedBlockExercise, input: SetInput): string {
+function insertSet(db: Db, owner: OwnedBlockExercise, input: NewSet): string {
   checkSet(owner.fields, input);
-  const id = newId();
+  const id = input.id ?? newId();
   db.prepare(
     `INSERT INTO set_log (id, block_exercise_id, position, weight_kg, reps, duration_s, distance_m, is_max, note, logged_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -96,6 +99,24 @@ export function insertSet(db: Db, owner: OwnedBlockExercise, input: SetInput): s
   return id;
 }
 
+// Whether this very set is already stored, i.e. the request is a repetition. An id in use anywhere else is a conflict;
+// the answer does not say where.
+function isStored(db: Db, owner: OwnedBlockExercise, id: string): boolean {
+  const row = db.prepare("SELECT block_exercise_id FROM set_log WHERE id = ?").get(id) as { block_exercise_id: string } | undefined;
+  if (row && row.block_exercise_id !== owner.id) throw new ConflictError("set id taken");
+  return row !== undefined;
+}
+
+// Inside a transaction of the caller, like insertSet.
+export function insertSetOnce(db: Db, owner: OwnedBlockExercise, input: NewSet): string {
+  return input.id !== undefined && isStored(db, owner, input.id) ? input.id : insertSet(db, owner, input);
+}
+
+export function assertDistinctIds(inputs: NewSet[]): void {
+  const ids = inputs.flatMap((input) => input.id ?? []);
+  if (new Set(ids).size !== ids.length) throw new InvalidError("set ids must be distinct");
+}
+
 export function getSet(db: Db, id: string): SetLog {
   const row = db.prepare(`SELECT ${SET_COLUMNS} FROM set_log l WHERE l.id = ?`).get(id) as SetRow | undefined;
   if (!row) throw new NotFoundError("set");
@@ -103,10 +124,11 @@ export function getSet(db: Db, id: string): SetLog {
 }
 
 // Several sets at once: the quick entry "3×5@100" sends three. All or none.
-export function addSets(db: Db, userId: string, blockExerciseId: string, inputs: SetInput[]): SetLog[] {
+export function addSets(db: Db, userId: string, blockExerciseId: string, inputs: NewSet[]): SetLog[] {
+  assertDistinctIds(inputs);
   const ids = transaction(db, () => {
     const owner = ownedBlockExercise(db, userId, blockExerciseId);
-    return inputs.map((input) => insertSet(db, owner, input));
+    return inputs.map((input) => insertSetOnce(db, owner, input));
   });
   return ids.map((id) => getSet(db, id));
 }

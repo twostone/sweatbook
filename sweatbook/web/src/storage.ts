@@ -1,5 +1,5 @@
-// Small JSON store in localStorage for what must survive a dead spot or a reload: unsent set rows and the last loaded
-// session. Every access is guarded: private mode, a full or blocked storage must never break the app.
+// Small JSON store in localStorage for what must survive a dead spot or a reload: the outbox, half-typed set rows and
+// the last loaded session. Every access is guarded: private mode, a full or blocked storage must never break the app.
 
 const PREFIX = "sweatbook:";
 
@@ -12,11 +12,13 @@ export function load<T>(key: string): T | null {
   }
 }
 
-export function save(key: string, value: unknown): void {
+// Whether it was stored.
+export function save(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    return true;
   } catch {
-    // storage unavailable: the input then only lives on screen
+    return false; // storage unavailable: the input then only lives on screen
   }
 }
 

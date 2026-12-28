@@ -216,7 +216,8 @@ test("mcp: every tool declares an output schema and described inputs; program vi
   const plannedId = withSession.weeks[0].sessions[0].id;
   await call(t, "create_test", { exercise: "squat", kind: "one_rm", weight_kg: 140, tested_on: "2026-10-01" });
   const line = (await call(t, "add_plan_item", { planned_session_id: plannedId, exercise: "Kniebeuge", sets: 3, reps: [5, 8], load_pct: 70, load_ref_exercise: "Kniebeuge", rest: "2 min" })).data;
-  assert.equal(line.weeks[0].sessions[0].rows[0].text, "3×5–8 @ 97.5 kg (70 % of Kniebeuge); rest 2 min");
+  assert.equal(line.weeks[0].sessions[0].rows[0].text, "3×5–8 @ 70 % of Kniebeuge; rest 2 min");
+  assert.equal(line.weeks[0].sessions[0].rows[0].your_weight_kg, 97.5);
   assert.equal(line.tests[0].text, "1RM 140 kg");
   await call(t, "add_plan_item", { planned_session_id: plannedId, note: "Aufwärmen 10 min" });
   const rows = (await call(t, "get_program", { program_id: program.id })).data.weeks[0].sessions[0].rows;
@@ -246,7 +247,7 @@ test("mcp prompts: listed for every token, arguments end up in the text", async 
   assert.match(adjust, /Woche 3 leichter/);
 });
 
-test("mcp: a plan line with separate weights shows the weight for the token's user", async () => {
+test("mcp: a training from a plan line with separate weights shows the weight for the token's user", async () => {
   const { db, call, anna } = setup();
   setUserSex(db, { id: anna, display_name: null, sex: null }, "female");
   const t = createToken(db, anna, { name: "w", scope: "write" }).token;
@@ -254,8 +255,41 @@ test("mcp: a plan line with separate weights shows the weight for the token's us
   const program = (await call(t, "create_program", { name: "Plan", start_date: "2026-11-02" })).data;
   const week = (await call(t, "add_week", { program_id: program.id })).data.weeks[0];
   const plannedId = (await call(t, "add_planned_session", { week_id: week.id, label: "A" })).data.weeks[0].sessions[0].id;
-  const line = (await call(t, "add_plan_item", { planned_session_id: plannedId, exercise: "Kettlebell Swing", sets: 3, reps: 10, load_kg: 24, load_kg_female: 16 })).data;
-  assert.equal(line.weeks[0].sessions[0].rows[0].text, "3×10 @ 16 kg");
+  await call(t, "add_plan_item", { planned_session_id: plannedId, exercise: "Kettlebell Swing", sets: 3, reps: 10, load_kg: 24, load_kg_female: 16 });
+  const started = (await call(t, "start_planned_session", { planned_session_id: plannedId })).data;
+  assert.equal(started.exercises[0].planned, "3×10 @ 16 kg");
+});
+
+test("mcp: plan lines read the same for every user, only your_weight_kg follows profile and 1RM", async () => {
+  const { db, call, anna } = setup();
+  const t = createToken(db, anna, { name: "w", scope: "write" }).token;
+  await call(t, "create_exercise", { name: "Kettlebell Swing", fields: ["weight", "reps"] });
+  const program = (await call(t, "create_program", { name: "Plan", start_date: "2026-11-02" })).data;
+  const week = (await call(t, "add_week", { program_id: program.id })).data.weeks[0];
+  const plannedId = (await call(t, "add_planned_session", { week_id: week.id, label: "A" })).data.weeks[0].sessions[0].id;
+  const swing = { planned_session_id: plannedId, exercise: "Kettlebell Swing", sets: 3, reps: 10 };
+  await call(t, "add_plan_item", { ...swing, load_kg: 24, load_kg_female: 16 });
+  await call(t, "add_plan_item", { ...swing, load_kg: 24 });
+  await call(t, "add_plan_item", { ...swing, load_pct: 50, load_ref_exercise: "Kettlebell Swing" });
+  await call(t, "add_plan_item", { planned_session_id: plannedId, note: "Locker auslaufen" });
+
+  type Row = { text: string; load_kg: number | null; load_kg_female: number | null; your_weight_kg: number | null };
+  const checkRows = async (sex: "male" | "female" | null, yourWeights: (number | null)[]) => {
+    setUserSex(db, { id: anna, display_name: null, sex: null }, sex);
+    const rows = (await call(t, "get_program", { program_id: program.id })).data.weeks[0].sessions[0].rows as Row[];
+    assert.deepEqual(rows.map((r) => [r.text, r.load_kg, r.load_kg_female]), [
+      ["3×10 @ 24 kg (women 16 kg)", 24, 16],
+      ["3×10 @ 24 kg", 24, null],
+      ["3×10 @ 50 % of Kettlebell Swing", null, null],
+      ["Locker auslaufen", null, null],
+    ]);
+    assert.deepEqual(rows.map((r) => r.your_weight_kg), yourWeights);
+  };
+  await checkRows(null, [24, 24, null, null]); // no 1RM yet
+  const oneRm = await call(t, "create_test", { exercise: "Kettlebell Swing", kind: "one_rm", weight_kg: 40, tested_on: "2026-10-01" });
+  assert.ok(!oneRm.isError);
+  await checkRows("male", [24, 24, 20, null]);
+  await checkRows("female", [16, 24, 20, null]);
 });
 
 test("mcp: join_program with start_week and start_label skips the earlier planned sessions", async () => {

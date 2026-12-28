@@ -2,12 +2,14 @@
   import ProfileLink from "./ProfileLink.svelte";
   import Icon from "./Icon.svelte";
   import LoadStatus from "./LoadStatus.svelte";
+  import ViceScene from "./ViceScene.svelte";
   import SessionRow from "./SessionRow.svelte";
   import { formatSessionDate } from "./logic/format";
   import { navigate, paths } from "./router.svelte";
   import { weekDates } from "./logic/plan";
   import { pageLoad } from "./page-load.svelte";
   import { app, loadStart, openSheet, startSession } from "./store.svelte";
+  import { theme } from "./theme.svelte";
 
   // Start: carry on with the open session, start a new one or enter a past one, the latest sessions, and the way to
   // the history and the catalog.
@@ -22,7 +24,8 @@
 </script>
 
 <div class="page">
-  <header class="head">
+  <header class="head" class:scenic={theme.current === "vice"}>
+    {#if theme.current === "vice"}<ViceScene />{/if}
     <div class="titles">
       <h1 class="display">Sweatbook</h1>
       {#if app.me?.display_name}<p class="muted">Hallo {app.me.display_name}</p>{/if}
@@ -113,6 +116,22 @@
   }
   .head p {
     margin: 6px 0 0;
+  }
+  .scenic {
+    position: relative; /* for the scene */
+    min-height: 150px;
+    margin-bottom: 12px;
+    color: #ffffff;
+  }
+  .scenic .titles,
+  .scenic > :global(button) {
+    position: relative; /* above the scene */
+  }
+  .scenic > :global(button) {
+    background: rgb(26 8 51 / 0.65); /* the icon must stand out from sun and palms */
+  }
+  .scenic .muted {
+    color: #f3dcff;
   }
   /* Katalog and Pläne next to "Neue Session" must fit a 375 px phone. */
   .side {

@@ -309,7 +309,8 @@ Damit bekommt der Release-PR die üblichen Checks; das eingebaute `GITHUB_TOKEN`
 - **Client-Logik** ohne DOM gehört nach `web/src/logic/` (Importe dort mit `.ts`-Endung) und bekommt Tests in
   `test/web-*.test.ts`. Typen der API spiegelt `web/src/types.ts`.
 - **Design „sportlich-kräftig“**, helles und dunkles Theme folgen `prefers-color-scheme`; alle Farben als CSS-Variablen
-  (`web/src/app.css`). Schriften Barlow und Barlow Condensed selbst gehostet über `@fontsource/*` (kein CDN aus dem
+  (`web/src/app.css`). Zweites Theme „Vice City“ (Wahl im Profil, je Gerät in `localStorage`, `theme.svelte.ts` setzt
+  `data-theme`): überschreibt nur die Variablen, dazu `ViceScene.svelte` im Kopf der Startseite; eigene Zeichnung, keine Grafiken oder Schriften aus dem Spiel. Schriften Barlow und Barlow Condensed selbst gehostet über `@fontsource/*` (kein CDN aus dem
   Ingress-Iframe). Limettengrün im hellen Theme nur als Fläche mit dunkler Schrift, als Text das dunkle Oliv.
 - **APIs und Schnittstellen vor der Nutzung gegen die aktuelle Dokumentation prüfen** (HA-App-Konfiguration, Hono,
   zod, Svelte, Vite, Node). HA nennt Add-ons inzwischen „Apps“.

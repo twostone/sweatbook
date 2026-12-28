@@ -7,6 +7,7 @@
   import "@fontsource/barlow-condensed/700.css";
   import "@fontsource/barlow-condensed/800.css";
   import "../app.css";
+  import "../theme.svelte";
   import { page } from "$app/state";
   import AddExerciseSheet from "../AddExerciseSheet.svelte";
   import BlockMenuSheet from "../BlockMenuSheet.svelte";

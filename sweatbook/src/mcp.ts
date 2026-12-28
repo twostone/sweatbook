@@ -339,7 +339,7 @@ export function createMcpServer(db: Db, who: { userId: string; scope: TokenScope
   tool("list_programs", "Your programs (own and joined) with progress and the next workout, then shared ones you have not joined.", {}, list("programs", m.programListItem), () => ({
     programs: listPrograms(db, uid).map(v.programListItem),
   }));
-  tool("get_program", "A whole program: sections, weeks, planned sessions and rows with calculated weights, plus test values.", { program_id: m.uuid("program") }, m.programView, (a) =>
+  tool("get_program", "A whole program: sections, weeks, planned sessions and rows with the planned load and your own weight, plus test values.", { program_id: m.uuid("program") }, m.programView, (a) =>
     v.programView(getProgram(db, uid, a.program_id)));
   tool(
     "import_program",
@@ -512,7 +512,7 @@ export function createMcpServer(db: Db, who: { userId: string; scope: TokenScope
           .map((p) => ({ uri: programUri(p.id), name: p.name, description: `${p.done}/${p.total} Einheiten erledigt`, mimeType: "application/json" })),
       }),
     }),
-    { title: "Training program", description: "A whole program: sections, weeks, planned sessions and rows with calculated weights.", mimeType: "application/json" },
+    { title: "Training program", description: "A whole program: sections, weeks, planned sessions and rows with the planned load and your own weight.", mimeType: "application/json" },
     (uri, variables) => {
       // Not a tool result, so an error here is thrown and reaches the client as a protocol error.
       const programId = s.id.safeParse(variables.programId);
@@ -547,7 +547,7 @@ export function createMcpServer(db: Db, who: { userId: string; scope: TokenScope
       prompt(
         "Suggest what I should do in my next workout. Call get_today to see the running training and the next planned workout, " +
           "then get_program for that program and get_exercise_history for its exercises. " +
-          "For every exercise give weight and reps with a one-line reason (last time, plan target). " +
+          "For every exercise give weight and reps with a one-line reason (last time, plan target; your_weight_kg is my planned weight). " +
           "Only suggest; do not log or change anything. Answer in my language.",
       ),
   );

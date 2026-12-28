@@ -182,7 +182,10 @@ export const programView = z.object({
             z.object({
               id: text,
               exercise: maybeText.describe("null for a note line"),
-              text: text.describe("The target, e.g. '3×5–8 @ 80 kg (70 % of Kniebeuge); rest 2 min'; the note itself for a note line"),
+              text: text.describe("The target, the same for every user, e.g. '3×5–8 @ 70 % of Kniebeuge; rest 2 min' or '3×10 @ 24 kg (women 16 kg)'; the note itself for a note line"),
+              load_kg: z.number().nullable().describe("Fixed weight in kg (the default, men's weight); null without a fixed weight (percent lines, note lines)"),
+              load_kg_female: z.number().nullable().describe("Separate fixed weight in kg for women; null: women see load_kg too"),
+              your_weight_kg: z.number().nullable().describe("The weight for you: the fixed weight your profile selects, or the percentage of your own 1RM; null without a load or without a 1RM"),
               note: maybeText,
             }),
           ),
@@ -193,7 +196,7 @@ export const programView = z.object({
   tests: z.array(testView),
   missing_one_rms: z
     .array(text)
-    .describe("Exercises whose 1RM you have not entered: percent lines of planned sessions still open show no weight for them. Enter one with create_test (kind one_rm)"),
+    .describe("Exercises whose 1RM you have not entered: percent lines of planned sessions still open have no your_weight_kg for them. Enter one with create_test (kind one_rm)"),
 });
 export const historyView = z.object({
   sessions: z.array(z.object({ session_id: text, title: maybeText, started_at: text, summary: text, sets: z.array(setView) })),

@@ -36,15 +36,29 @@ export function summarizeSets(sets: Pick<SetLog, "weight_kg" | "reps" | "distanc
   return groups.map((g) => `${g.n}×${g.text}`).join(", ");
 }
 
-// The target of a plan line: "3×5–8 @ 80 kg (70 % of Kniebeuge); rest 2 min". A note line is just its note.
-export function planText(item: PlanItem): string {
+const shareText = (item: PlanItem) => (item.load_pct !== null && item.load_ref ? `${num(item.load_pct)} % of ${item.load_ref.name}` : null);
+
+// The load for this user, in a training: "80 kg (70 % of Kniebeuge)".
+function ownLoad(item: PlanItem): string | null {
+  const share = shareText(item);
+  if (item.weight_kg !== null) return `${num(item.weight_kg)} kg${share ? ` (${share})` : ""}`;
+  return share && `${share} (no 1RM yet)`;
+}
+
+// The load as planned, the same for every user: "24 kg (women 16 kg)", "70 % of Kniebeuge".
+function plannedLoad(item: PlanItem): string | null {
+  if (item.load_kg === null) return shareText(item);
+  return `${num(item.load_kg)} kg${item.load_kg_female !== null ? ` (women ${num(item.load_kg_female)} kg)` : ""}`;
+}
+
+// The target of a plan line, by default with the load for this user: "3×5–8 @ 80 kg (70 % of Kniebeuge); rest 2 min".
+// A note line is just its note.
+export function planText(item: PlanItem, load = ownLoad(item)): string {
   if (!item.exercise) return item.note ?? item.label ?? "";
   const count = item.sets ? `${rangeText(item.sets)}×` : "";
   const value = item.to_max ? "max" : item.reps ? rangeText(item.reps) : item.distance_m ? `${rangeText(item.distance_m)} m` : item.duration_s ? `${rangeText(item.duration_s)} s` : "";
-  const share = item.load_pct !== null && item.load_ref ? `${num(item.load_pct)} % of ${item.load_ref.name}` : null;
-  const load = item.weight_kg !== null ? ` @ ${num(item.weight_kg)} kg${share ? ` (${share})` : ""}` : share ? ` @ ${share} (no 1RM yet)` : "";
   const test = item.test_kind === "one_rm" ? "1RM test" : item.test_kind === "best" ? "best-performance test" : null;
-  return [`${count}${value}${load}`.trim(), item.label, item.rest ? `rest ${item.rest}` : null, test].filter((p) => p).join("; ");
+  return [`${count}${value}${load ? ` @ ${load}` : ""}`.trim(), item.label, item.rest ? `rest ${item.rest}` : null, test].filter((p) => p).join("; ");
 }
 
 // A 1RM is just a weight; a best is a set ("58 @ 45 kg", "74 s").
@@ -135,6 +149,16 @@ export const programListItem = (p: ProgramSummary): View<typeof schemas.programL
   next: p.next && { planned_session_id: p.next.planned_session_id, week: p.next.week, phase: p.next.phase, label: p.next.label },
 });
 
+const planRowView = (item: PlanItem) => ({
+  id: item.id,
+  exercise: item.exercise?.name ?? null,
+  text: planText(item, plannedLoad(item)),
+  load_kg: item.load_kg,
+  load_kg_female: item.load_kg_female,
+  your_weight_kg: item.weight_kg,
+  note: item.exercise ? item.note : null,
+});
+
 export const programView = (p: ProgramTree): View<typeof schemas.programView> => ({
   ...programListItem(p),
   phases: p.phases.map((ph) => ({ id: ph.id, name: ph.name, note: ph.note })),
@@ -149,7 +173,7 @@ export const programView = (p: ProgramTree): View<typeof schemas.programView> =>
       state: s.state,
       skip_note: s.skip_note,
       session_id: s.session_id,
-      rows: s.items.map((i) => ({ id: i.id, exercise: i.exercise?.name ?? null, text: planText(i), note: i.exercise ? i.note : null })),
+      rows: s.items.map(planRowView),
     })),
   })),
   tests: p.tests.map(testView),

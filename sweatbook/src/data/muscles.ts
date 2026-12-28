@@ -3,6 +3,8 @@
 // the order the API returns them in. A new group is a code change only: the table has no CHECK on the name on purpose.
 export const MUSCLES = [
   "chest",
+  "serratus",
+  "upper_traps",
   "upper_back",
   "lats",
   "lower_back",
@@ -14,6 +16,7 @@ export const MUSCLES = [
   "forearms",
   "core",
   "obliques",
+  "hip_flexors",
   "glutes",
   "quads",
   "hamstrings",

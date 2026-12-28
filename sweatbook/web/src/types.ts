@@ -8,6 +8,8 @@ export const VALUE_FIELDS: readonly Field[] = ["reps", "distance", "duration"];
 // Muscle groups, a fixed list (src/data/muscles.ts); German labels in logic/muscles.ts.
 export type Muscle =
   | "chest"
+  | "serratus"
+  | "upper_traps"
   | "upper_back"
   | "lats"
   | "lower_back"
@@ -19,6 +21,7 @@ export type Muscle =
   | "forearms"
   | "core"
   | "obliques"
+  | "hip_flexors"
   | "glutes"
   | "quads"
   | "hamstrings"

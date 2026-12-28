@@ -6,6 +6,8 @@ import type { Muscle, Muscles } from "../types.ts";
 // would otherwise go stale.
 export const MUSCLE_LABELS: Record<Muscle, string> = {
   chest: "Brust",
+  serratus: "Serratus",
+  upper_traps: "Oberer Trapez",
   upper_back: "Oberer Rücken",
   lats: "Latissimus",
   lower_back: "Unterer Rücken",
@@ -17,6 +19,7 @@ export const MUSCLE_LABELS: Record<Muscle, string> = {
   forearms: "Unterarme",
   core: "Bauch/Rumpf",
   obliques: "Schräge Bauchmuskeln",
+  hip_flexors: "Hüftbeuger",
   glutes: "Gesäß",
   quads: "Quadrizeps",
   hamstrings: "Beinbeuger",

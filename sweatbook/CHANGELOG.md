@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.0](https://github.com/twostone/sweatbook/compare/v1.16.0...v1.17.0) (2026-12-28)
+
+
+### Neu
+
+* Muskelgruppen Hüftbeuger, Serratus und oberer Trapez ([#85](https://github.com/twostone/sweatbook/issues/85)) ([bda4507](https://github.com/twostone/sweatbook/commit/bda45075a6c3610ef6023af0a584b57c9d7ce786))
+* Planzeilen über MCP unabhängig vom eigenen Profil zeigen ([#86](https://github.com/twostone/sweatbook/issues/86)) ([a2b9621](https://github.com/twostone/sweatbook/commit/a2b9621461329a5a8c81acf7b18c6afe9f4dacc9)), refs [#84](https://github.com/twostone/sweatbook/issues/84)
+
 ## [1.16.0](https://github.com/twostone/sweatbook/compare/v1.15.0...v1.16.0) (2026-12-23)
 
 

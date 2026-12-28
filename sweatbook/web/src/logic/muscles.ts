@@ -17,6 +17,7 @@ export const MUSCLE_LABELS: Record<Muscle, string> = {
   forearms: "Unterarme",
   core: "Bauch/Rumpf",
   obliques: "Schräge Bauchmuskeln",
+  hip_flexors: "Hüftbeuger",
   glutes: "Gesäß",
   quads: "Quadrizeps",
   hamstrings: "Beinbeuger",

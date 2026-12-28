@@ -14,6 +14,7 @@ export const MUSCLES = [
   "forearms",
   "core",
   "obliques",
+  "hip_flexors",
   "glutes",
   "quads",
   "hamstrings",

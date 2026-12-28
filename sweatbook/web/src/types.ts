@@ -19,6 +19,7 @@ export type Muscle =
   | "forearms"
   | "core"
   | "obliques"
+  | "hip_flexors"
   | "glutes"
   | "quads"
   | "hamstrings"

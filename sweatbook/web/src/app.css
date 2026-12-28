@@ -1,4 +1,5 @@
-/* Light and dark follow the system setting; every color is a variable so both themes come from one set of components.
+/* Light and dark follow the system setting; every color is a variable so all themes come from one set of components.
+   The user can pick another theme per device (theme.svelte.ts), which only overrides the variables below.
    Values from the "sportlich-kräftig" mockups. */
 :root {
   --bg: #f2f3f0;
@@ -51,6 +52,45 @@
   }
 }
 
+/* "Vice City": sunset over the sea. Light is the beach by day, dark the neon night. */
+:root[data-theme="vice"] {
+  --bg: #fff0f4;
+  --surface: #ffffff;
+  --field: #fff5f8;
+  --ink: #2a1040;
+  --muted: #6d5580;
+  --line: #f0d5e2;
+  --line-strong: #d9b3ca;
+  --accent: #ff6fb5;
+  --accent-ink: #a3128a;
+  --accent-soft: #ffe6f3;
+  --on-accent: #1d0a2b;
+  --strong: #2a1040;
+  --on-strong: #ffffff;
+  --scrim: rgb(42 16 64 / 0.5);
+  --sunset: linear-gradient(100deg, #ff6fb5, #ff9166 60%, #ffc15e);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="vice"] {
+    --bg: #140a24;
+    --surface: #22123a;
+    --field: #180c2b;
+    --ink: #fff2fa;
+    --muted: #c3aed6;
+    --line: #3d2560;
+    --line-strong: #5f3f8a;
+    --accent-ink: #ff7ad0;
+    --accent-soft: #37143f;
+    --strong: #fff2fa;
+    --on-strong: #1d0a2b;
+    --scrim: rgb(10 3 20 / 0.7);
+  }
+}
+:root[data-theme="vice"] .btn.primary {
+  background: var(--sunset) border-box;
+  border-color: transparent;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -66,6 +106,7 @@ body {
 }
 button,
 input,
+select,
 textarea {
   font: inherit;
   color: inherit;

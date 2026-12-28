@@ -34,12 +34,12 @@
       <span class="muted">Der Name kommt von Home Assistant.</span>
     </div>
     <section class="card choice">
-      <h2 class="label">Design</h2>
-      <div class="pair" role="group" aria-label="Design">
+      <h2 class="label" id="theme-label">Design</h2>
+      <select class="field" aria-labelledby="theme-label" bind:value={() => theme.current, setTheme}>
         {#each THEME_OPTIONS as o (o.value)}
-          <button type="button" class="btn" class:strong={theme.current === o.value} aria-pressed={theme.current === o.value} onclick={() => setTheme(o.value)}>{o.label}</button>
+          <option value={o.value}>{o.label}</option>
         {/each}
-      </div>
+      </select>
       <span class="muted">Gilt nur auf diesem Gerät. Hell oder dunkel folgt dem System.</span>
     </section>
     <section class="card choice">

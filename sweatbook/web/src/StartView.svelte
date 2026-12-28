@@ -119,19 +119,10 @@
   }
   .scenic {
     position: relative; /* for the scene */
-    min-height: 150px;
-    margin-bottom: 12px;
-    color: #ffffff;
   }
   .scenic .titles,
   .scenic > :global(button) {
     position: relative; /* above the scene */
-  }
-  .scenic > :global(button) {
-    background: rgb(26 8 51 / 0.65); /* the icon must stand out from sun and palms */
-  }
-  .scenic .muted {
-    color: #f3dcff;
   }
   /* Katalog and Pläne next to "Neue Session" must fit a 375 px phone. */
   .side {

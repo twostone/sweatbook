@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/twostone/sweatbook/compare/v1.17.0...v1.18.0) (2026-12-28)
+
+
+### Neu
+
+* Vice-City-Theme im Profil wählbar ([#88](https://github.com/twostone/sweatbook/issues/88)) ([7d61a55](https://github.com/twostone/sweatbook/commit/7d61a55e3e6a71986206cffde119aae73f497535))
+
 ## [1.17.0](https://github.com/twostone/sweatbook/compare/v1.16.0...v1.17.0) (2026-12-28)
 
 

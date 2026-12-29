@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatKg, formatSessionDate, formatSet, summarize } from "../web/src/logic/format.ts";
+import { RPE_STEPS } from "../web/src/logic/rpe.ts";
+import { MAX_RPE, MIN_RPE } from "../src/schemas.ts";
 import type { Field, SetLog } from "../web/src/types.ts";
 
 const WR: Field[] = ["weight", "reps"];
@@ -16,6 +18,7 @@ const log = (weight_kg: number | null, reps: number | null, duration_s: number |
   duration_s,
   distance_m,
   is_max,
+  rpe: null,
   note: null,
   logged_at: "2026-10-24T11:00:00.000Z",
 });
@@ -63,4 +66,16 @@ test("summary of an exercise's sets", () => {
 
 test("session date in German, local time", () => {
   assert.equal(formatSessionDate("2026-10-24T11:40:00.000Z", "Europe/Berlin"), "Sa 24. Okt · 13:40");
+});
+
+test("RPE is shown when rated, over several sets as a range of the rated ones", () => {
+  const rated = (rpe: number | null, is_max = false) => ({ ...log(100, 5, null, is_max), rpe });
+  assert.equal(formatSet(rated(8), WR), "100 kg × 5 · RPE 8");
+  assert.equal(formatSet(rated(10, true), WR), "100 kg × 5 MAX · RPE 10");
+  assert.equal(summarize([rated(7), rated(null), rated(9)], WR), "3 × 5 @ 100 kg · RPE 7–9");
+  assert.equal(summarize([rated(8), rated(8)], WR), "2 × 5 @ 100 kg · RPE 8");
+});
+
+test("the RPE steps on offer are exactly the ones the API takes", () => {
+  assert.deepEqual(RPE_STEPS.map((s) => s.value), Array.from({ length: MAX_RPE - MIN_RPE + 1 }, (_, i) => MIN_RPE + i));
 });

@@ -61,7 +61,7 @@ test("cardLine: the plan before the first set, then done against planned", () =>
   const planned = { ...item({ sets: [4, 4], reps: [5, 5], weight_kg: 100 }), test: null };
   assert.equal(cardLine(be({ planned })), "4 × 5 @ 100 kg");
   assert.equal(cardLine(be({})), "Noch keine Sätze");
-  const set = { id: "s", position: 1, weight_kg: 100, reps: 5, duration_s: null, distance_m: null, is_max: false, note: null, logged_at: "x" };
+  const set = { id: "s", position: 1, weight_kg: 100, reps: 5, duration_s: null, distance_m: null, is_max: false, rpe: null, note: null, logged_at: "x" };
   assert.equal(cardLine(be({ planned, sets: [set, set] })), "2 × 5 @ 100 kg · 2 von 4");
 });
 

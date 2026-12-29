@@ -68,6 +68,20 @@ test("sets: several at once (quick entry), ordered; update and delete", async ()
   assert.equal((await call("DELETE", `/api/sets/${id}`)).status, 404);
 });
 
+test("sets: RPE is optional, stays when left out, clears with null, 6 to 10", async () => {
+  const { call } = setup();
+  const { s } = await catalog(call);
+  const be = (await sessionWith(call, [s.id])).blocks[0].exercises[0].id;
+  const add = (set: object) => call("POST", `/api/block-exercises/${be}/sets`, { sets: [set] });
+  assert.equal((await add({ reps: 5 })).json[0].rpe, null);
+  const { id, rpe } = (await add({ reps: 5, rpe: 8 })).json[0];
+  assert.equal(rpe, 8);
+  assert.equal((await call("PATCH", `/api/sets/${id}`, { reps: 6 })).json.rpe, 8);
+  assert.equal((await call("PATCH", `/api/sets/${id}`, { rpe: 10 })).json.rpe, 10);
+  assert.equal((await call("PATCH", `/api/sets/${id}`, { rpe: null })).json.rpe, null);
+  for (const bad of [5, 11, 7.5]) assert.equal((await add({ reps: 5, rpe: bad })).status, 400);
+});
+
 test("blocks: superset grows and shrinks, order, removal", async () => {
   const { call } = setup();
   const { s, p, d } = await catalog(call);

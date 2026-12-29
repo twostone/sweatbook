@@ -32,6 +32,7 @@ const log = (id: string, reps: number, position = 0): SetLog => ({
   duration_s: null,
   distance_m: null,
   is_max: false,
+  rpe: null,
   note: null,
   logged_at: "2026-12-23T10:00:00.000Z",
 });
@@ -56,7 +57,7 @@ const tree = (...exercises: SessionExercise[]): SessionTree => ({
   blocks: [{ id: "b1", position: 0, type: exercises.length > 1 ? "superset" : "straight", exercises }],
 });
 
-const input = (reps: number): SetInput => ({ weight_kg: 100, reps, duration_s: null, distance_m: null, is_max: false, note: null });
+const input = (reps: number): SetInput => ({ weight_kg: 100, reps, duration_s: null, distance_m: null, is_max: false, rpe: null, note: null });
 const queued = (...operations: Operation[]): Outbox => ({ operations, refused: [] });
 const reps = (t: SessionTree, index = 0) => t.blocks[0]!.exercises[index]!.sets.map((s) => s.reps);
 const a = exercise("a", "Kniebeuge");

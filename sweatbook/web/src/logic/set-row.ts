@@ -43,12 +43,12 @@ export function valuesFromRow(row: RowText, fields: readonly Field[]): { ok: tru
 // A row kept in localStorage before a field existed lacks it: the fresh row fills the gaps.
 export const restoreRow = <T extends object>(stored: Partial<T> | null, fresh: T): T => ({ ...fresh, ...stored });
 
-// The "next set" row as typed, plus MAX and note.
-export type DraftRow = RowText & { is_max: boolean; note: string };
+// The "next set" row as typed, plus MAX, RPE and note.
+export type DraftRow = RowText & { is_max: boolean; rpe: number | null; note: string };
 
 // A draft row as the set the API takes; an empty note is no note.
 export function draftInput(draft: DraftRow, fields: readonly Field[]): { ok: true; set: SetInput } | { ok: false; field: RowField } {
   const parsed = valuesFromRow(draft, fields);
   if (!parsed.ok) return parsed;
-  return { ok: true, set: { ...parsed.values, is_max: draft.is_max, note: draft.note.trim() || null } };
+  return { ok: true, set: { ...parsed.values, is_max: draft.is_max, rpe: draft.rpe, note: draft.note.trim() || null } };
 }

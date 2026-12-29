@@ -241,6 +241,11 @@ export const MIGRATIONS: readonly Migration[] = [
   ALTER TABLE planned_session ADD COLUMN origin_id TEXT REFERENCES planned_session(id) ON DELETE SET NULL;
   CREATE INDEX planned_session_origin ON planned_session(origin_id);
   `,
+  // v12: how hard a set felt (RPE), null = not rated. The table takes the whole 1-10 scale; the part in use is up to
+  // the API (schemas.ts), so changing it needs no table rebuild.
+  `
+  ALTER TABLE set_log ADD COLUMN rpe INTEGER CHECK (rpe BETWEEN 1 AND 10);
+  `,
 ];
 
 // exercise_test gets its owner (it was the owner of the exercise); nullable because SQLite cannot add a NOT NULL column

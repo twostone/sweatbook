@@ -246,7 +246,7 @@ test("migration v11: a v10 database gets origin_id on planned sessions, empty an
   db.prepare("INSERT INTO program_week (id, program_id, number, deload) VALUES ('w', 'p', 1, 0)").run();
   const insert = db.prepare("INSERT INTO planned_session (id, week_id, position, label) VALUES (?, 'w', ?, ?)");
   insert.run("a", 1, "A");
-  migrate(db);
+  migrate(db, MIGRATIONS.slice(0, 11));
   assert.equal(schemaVersion(db), 11);
   assert.deepEqual({ ...db.prepare("SELECT label, origin_id FROM planned_session WHERE id = 'a'").get() }, { label: "A", origin_id: null });
   insert.run("b", 2, "B");
@@ -254,4 +254,21 @@ test("migration v11: a v10 database gets origin_id on planned sessions, empty an
   assert.throws(() => db.prepare("UPDATE planned_session SET origin_id = 'nope' WHERE id = 'b'").run());
   db.prepare("DELETE FROM planned_session WHERE id = 'a'").run();
   assert.equal(db.prepare("SELECT origin_id FROM planned_session WHERE id = 'b'").get()?.origin_id, null);
+});
+
+test("migration v12: a v11 database gets rpe on sets, empty for the sets already logged", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  migrate(db, MIGRATIONS.slice(0, 11));
+  db.prepare("INSERT INTO app_user (id, ha_user_id, created_at) VALUES ('u', 'ha', 'x')").run();
+  db.prepare("INSERT INTO exercise (id, user_id, name, has_weight, has_reps, has_distance, has_duration, archived, created_at) VALUES ('e', 'u', 'Bank', 1, 1, 0, 0, 0, 'x')").run();
+  db.prepare("INSERT INTO session (id, user_id, started_at, created_at) VALUES ('s', 'u', 'x', 'x')").run();
+  db.prepare("INSERT INTO block (id, session_id, position, type) VALUES ('b', 's', 0, 'straight')").run();
+  db.prepare("INSERT INTO block_exercise (id, block_id, exercise_id, position) VALUES ('be', 'b', 'e', 0)").run();
+  db.prepare("INSERT INTO set_log (id, block_exercise_id, position, reps, logged_at) VALUES ('l', 'be', 0, 5, 'x')").run();
+  migrate(db);
+  assert.equal(schemaVersion(db), 12);
+  assert.deepEqual({ ...db.prepare("SELECT reps, rpe FROM set_log WHERE id = 'l'").get() }, { reps: 5, rpe: null });
+  db.prepare("UPDATE set_log SET rpe = 8 WHERE id = 'l'").run();
+  assert.throws(() => db.prepare("UPDATE set_log SET rpe = 11 WHERE id = 'l'").run());
 });

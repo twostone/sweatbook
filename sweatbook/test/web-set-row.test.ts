@@ -42,12 +42,12 @@ test("a row names the field that is missing or wrong", () => {
   assert.deepEqual(valuesFromRow(row("24", "", "45", "6,5"), FARMER), { ok: false, field: "dist" }, "whole metres");
 });
 
-test("a draft row becomes a set with MAX and note, an empty note is none", () => {
-  assert.deepEqual(draftInput({ ...row("100", "5", ""), is_max: true, note: "  " }, WR), {
+test("a draft row becomes a set with MAX, RPE and note, an empty note is none", () => {
+  assert.deepEqual(draftInput({ ...row("100", "5", ""), is_max: true, rpe: 9, note: "  " }, WR), {
     ok: true,
-    set: { ...values(100, 5, null), is_max: true, note: null },
+    set: { ...values(100, 5, null), is_max: true, rpe: 9, note: null },
   });
-  assert.deepEqual(draftInput({ ...row("", "", ""), is_max: false, note: "x" }, WR), { ok: false, field: "reps" });
+  assert.deepEqual(draftInput({ ...row("", "", ""), is_max: false, rpe: null, note: "x" }, WR), { ok: false, field: "reps" });
 });
 
 test("a row stored before a field existed gets that field from the fresh row", () => {

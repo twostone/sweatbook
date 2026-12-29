@@ -10,7 +10,7 @@ const values = (set: SetLog): SetValues => ({
 const EMPTY: SetValues = { weight_kg: null, reps: null, duration_s: null, distance_m: null };
 
 // What the "next set" row starts with: the previous set of this session, else the first set of last time, else empty.
-// Only the numbers are copied; MAX and the note belong to the set they were given to. While planned sets are left, the
+// Only the numbers are copied; MAX, RPE and the note belong to the set they were given to. While planned sets are left, the
 // plan comes first: its weight and the upper bound of each target (5–6 reps → 6); what it leaves open (a max set
 // has no reps) falls back to that rule.
 export function draftFor(exercise: SessionExercise): SetValues {

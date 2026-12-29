@@ -13,6 +13,7 @@ export type SetLog = {
   duration_s: number | null;
   distance_m: number | null;
   is_max: boolean;
+  rpe: number | null; // how hard it felt; null = not rated, which is not the same as medium
   note: string | null;
   logged_at: string;
 };
@@ -23,6 +24,7 @@ export type SetInput = {
   duration_s?: number | null;
   distance_m?: number | null;
   is_max?: boolean;
+  rpe?: number | null;
   note?: string | null;
 };
 
@@ -31,7 +33,7 @@ export type NewSet = SetInput & { id?: string };
 
 type SetRow = Omit<SetLog, "is_max"> & { is_max: number };
 
-export const SET_COLUMNS = "l.id, l.position, l.weight_kg, l.reps, l.duration_s, l.distance_m, l.is_max, l.note, l.logged_at";
+export const SET_COLUMNS = "l.id, l.position, l.weight_kg, l.reps, l.duration_s, l.distance_m, l.is_max, l.rpe, l.note, l.logged_at";
 
 export const toSet = (row: SetRow): SetLog => ({
   id: row.id,
@@ -41,6 +43,7 @@ export const toSet = (row: SetRow): SetLog => ({
   duration_s: row.duration_s,
   distance_m: row.distance_m,
   is_max: toBool(row.is_max),
+  rpe: row.rpe,
   note: row.note,
   logged_at: row.logged_at,
 });
@@ -81,8 +84,8 @@ function insertSet(db: Db, owner: OwnedBlockExercise, input: NewSet): string {
   checkSet(owner.fields, input);
   const id = input.id ?? newId();
   db.prepare(
-    `INSERT INTO set_log (id, block_exercise_id, position, weight_kg, reps, duration_s, distance_m, is_max, note, logged_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO set_log (id, block_exercise_id, position, weight_kg, reps, duration_s, distance_m, is_max, rpe, note, logged_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     owner.id,
@@ -92,6 +95,7 @@ function insertSet(db: Db, owner: OwnedBlockExercise, input: NewSet): string {
     input.duration_s ?? null,
     input.distance_m ?? null,
     input.is_max ? 1 : 0,
+    input.rpe ?? null,
     input.note ?? null,
     isoNow(),
   );
@@ -149,12 +153,13 @@ export function updateSet(db: Db, userId: string, setId: string, patch: SetInput
   const given = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
   const merged = { ...set, ...given };
   checkSet(owner.fields, merged);
-  db.prepare("UPDATE set_log SET weight_kg = ?, reps = ?, duration_s = ?, distance_m = ?, is_max = ?, note = ? WHERE id = ?").run(
+  db.prepare("UPDATE set_log SET weight_kg = ?, reps = ?, duration_s = ?, distance_m = ?, is_max = ?, rpe = ?, note = ? WHERE id = ?").run(
     merged.weight_kg,
     merged.reps,
     merged.duration_s,
     merged.distance_m,
     merged.is_max ? 1 : 0,
+    merged.rpe,
     merged.note,
     setId,
   );

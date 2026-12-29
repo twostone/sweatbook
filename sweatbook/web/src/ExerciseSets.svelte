@@ -95,7 +95,7 @@
   <div class="heads set-grid" style:--fields={fields.length} aria-hidden="true">
     <span></span>
     {#each headings(fields) as h (h)}<span>{h}</span>{/each}
-    <span>Max</span><span></span>
+    <span>RPE</span><span></span>
   </div>
   {#each be.sets as set, i (set.id)}
     <LoggedSet {set} {be} unsent={unsentIds.has(set.id)} index={i + 1} label="{tag ? `${tag} ` : ''}Satz {i + 1}" />
@@ -107,6 +107,7 @@
       label="{who} nächster Satz"
       bind:text={() => draft!, (t) => (draft = { ...draft!, ...t })}
       bind:isMax={() => draft!.is_max, (v) => (draft = { ...draft!, is_max: v })}
+      bind:rpe={() => draft!.rpe, (v) => (draft = { ...draft!, rpe: v })}
       bind:note={() => draft!.note, (v) => (draft = { ...draft!, note: v })}
       draft
       due={highlight}

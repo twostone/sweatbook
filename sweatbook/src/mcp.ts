@@ -547,7 +547,7 @@ export function createMcpServer(db: Db, who: { userId: string; scope: TokenScope
       prompt(
         "Suggest what I should do in my next workout. Call get_today to see the running training and the next planned workout, " +
           "then get_program for that program and get_exercise_history for its exercises. " +
-          "For every exercise give weight and reps with a one-line reason (last time, plan target; your_weight_kg is my planned weight). " +
+          "For every exercise give weight and reps with a one-line reason (last time and its RPE if rated, plan target; your_weight_kg is my planned weight). " +
           "Only suggest; do not log or change anything. Answer in my language.",
       ),
   );

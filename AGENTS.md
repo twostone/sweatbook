@@ -83,6 +83,9 @@ set_log         Satz: weight_kg (null = Körpergewicht), reps, duration_s, dista
 ```
 
 - **Ein eingetragener Satz ist erledigt.** Ein Häkchen gibt es erst mit geplanten Sätzen (Phase 2).
+- **Stand eines Blocks** in der Session-Übersicht (`logic/flow.ts`): erledigt, sobald jede Übung alle geplanten Sätze hat
+  (Obergrenze der Spanne, wie „Geplante Sätze erledigt“); sonst „läuft“ beim letzten Block mit Sätzen, frühere gelten als erledigt.
+  „Weiter“ springt von einem erledigten Block zum nächsten offenen, danach zu übersprungenen.
 - **RPE je Satz** (wie schwer er sich anfühlte): 6 leicht, 7/8/9 = noch 3/2/1 Wdh. möglich, 10 maximal. Ohne Angabe bleibt `rpe`
   leer; das heißt „nicht bewertet“, nicht „mittel“, Auswertungen lassen solche Sätze aus. Unabhängig von `is_max`. Die Spalte erlaubt 1–10, die
   API nur 6–10 (`MIN_RPE`/`MAX_RPE` in `schemas.ts`, gespiegelt in `web/src/logic/rpe.ts`). Die Satzzeile zeigt die RPE als

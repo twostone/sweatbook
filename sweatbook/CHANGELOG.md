@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.19.0](https://github.com/twostone/sweatbook/compare/v1.18.0...v1.19.0) (2026-12-29)
+
+
+### Neu
+
+* RPE je Satz angeben ([#90](https://github.com/twostone/sweatbook/issues/90)) ([5ea0ef6](https://github.com/twostone/sweatbook/commit/5ea0ef66856673f8389737747a3fe83cc6cc5bf9))
+
+
+### Behoben
+
+* Übung nach allen geplanten Sätzen als erledigt zeigen ([#92](https://github.com/twostone/sweatbook/issues/92)) ([08c91da](https://github.com/twostone/sweatbook/commit/08c91da9bba41c72c8ab0a4f52f27483045ae321))
+
 ## [1.18.0](https://github.com/twostone/sweatbook/compare/v1.17.0...v1.18.0) (2026-12-28)
 
 

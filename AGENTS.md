@@ -79,10 +79,14 @@ planned_session geplante Einheit einer Woche („A“, „B“); origin_id: die 
 planned_item    Planzeile: Übung oder Hinweiszeile (ohne Übung), label (Variante), Soll als Spannen (Sätze, Wdh., Strecke, Zeit), to_max, Last fest (`load_kg`, optional `load_kg_female` nur zusammen damit) oder % einer Bezugsübung, test_kind, rest, note
 exercise_test   Testwert eines Nutzers zu einer Übung (1RM oder Bestleistung), Werte wie ein Satz; set_id, wenn aus einem Trainingssatz (geht mit ihm)
 api_token       Access Token für /mcp: user_id, name, token_hash (SHA-256, nie der Klartext), scope read|write, last_used_at
-set_log         Satz: weight_kg (null = Körpergewicht), reps, duration_s, distance_m, is_max, note, extra (später), logged_at
+set_log         Satz: weight_kg (null = Körpergewicht), reps, duration_s, distance_m, is_max, rpe (null = nicht bewertet), note, extra (später), logged_at
 ```
 
 - **Ein eingetragener Satz ist erledigt.** Ein Häkchen gibt es erst mit geplanten Sätzen (Phase 2).
+- **RPE je Satz** (wie schwer er sich anfühlte): 6 leicht, 7/8/9 = noch 3/2/1 Wdh. möglich, 10 maximal. Ohne Angabe bleibt `rpe`
+  leer; das heißt „nicht bewertet“, nicht „mittel“, Auswertungen lassen solche Sätze aus. Unabhängig von `is_max`. Die Spalte erlaubt 1–10, die
+  API nur 6–10 (`MIN_RPE`/`MAX_RPE` in `schemas.ts`, gespiegelt in `web/src/logic/rpe.ts`). Die Auswahl steht an der nächsten Satzzeile
+  immer offen, bei eingetragenen Sätzen hinter dem Notiz-Knopf.
 - **Die Übung bestimmt die Satzfelder** (`has_weight`, `has_reps`, `has_distance`, `has_duration`; API `fields`,
   `checkSet` in `data/sets.ts`): ein Satz hat nur diese Felder, `weight_kg` darf leer bleiben (= Körpergewicht bzw. ohne
   Zusatzlast; ein Wert ist Zusatzgewicht, nie negativ, Assistenz über die Notiz), von den übrigen muss mindestens eines

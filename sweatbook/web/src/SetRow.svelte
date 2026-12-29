@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import RpePicker from "./RpePicker.svelte";
   import { rowFields, type RowField, type RowText } from "./logic/set-row";
   import { durationInput } from "./logic/numbers";
   import { fieldName } from "./drafts";
@@ -13,6 +14,7 @@
     label,
     text = $bindable(),
     isMax = $bindable(),
+    rpe = $bindable(),
     note = $bindable(),
     draft = false,
     due = false,
@@ -28,19 +30,24 @@
     label: string; // for screen readers, e.g. "A1 Satz 2"
     text: RowText;
     isMax: boolean;
+    rpe: number | null; // null = not rated
     note: string;
     draft?: boolean; // the "next set" row, not yet logged
     due?: boolean; // the draft row to fill next (highlighted)
     invalid?: RowField | null;
     unsaved?: boolean; // the typed values differ from the saved ones (left before the change was complete)
     unsent?: boolean; // saved on the phone, the server has not confirmed it yet
-    onchange: () => void; // a value is complete (field left, MAX tapped)
+    onchange: () => void; // a value is complete (field left, MAX or RPE tapped)
     oninput?: () => void; // every keystroke, for keeping drafts
     ondelete?: () => void;
   } = $props();
 
-  let noteOpen = $state(false);
+  let detailsOpen = $state(false); // the note, and on a logged set its RPE and "delete"
   const fields = $derived(rowFields(exerciseFields));
+  function pickRpe(value: number | null) {
+    rpe = value;
+    onchange();
+  }
   const placeholder: Record<RowField, string> = { kg: "KG", reps: "–", dist: "m", time: "0:00" };
 </script>
 
@@ -77,22 +84,28 @@
       onchange();
     }}>MAX</button
   >
-  <button type="button" class="icon-btn note-btn" class:has-note={note} aria-expanded={noteOpen} aria-label="Notiz zu {label}" onclick={() => (noteOpen = !noteOpen)}>
+  <button type="button" class="icon-btn note-btn" class:has-note={note} aria-expanded={detailsOpen} aria-label="{draft ? 'Notiz' : 'RPE und Notiz'} zu {label}" onclick={() => (detailsOpen = !detailsOpen)}>
     <Icon name="note" size={20} />
   </button>
 </div>
 {#if unsaved}
   <p class="unsaved">Nicht gespeichert. <button type="button" class="link-btn" onclick={onchange}>Speichern</button></p>
 {/if}
-{#if noteOpen}
+{#if draft || detailsOpen}
+  <RpePicker value={rpe} {label} onpick={pickRpe} />
+{/if}
+{#if detailsOpen}
   <div class="note-edit">
     <input class="field" aria-label="Notiz zu {label}" placeholder="Notiz, z. B. Assistenz" bind:value={note} {oninput} {onchange} />
     {#if ondelete}
       <button type="button" class="btn danger" onclick={ondelete}>Satz löschen</button>
     {/if}
   </div>
-{:else if note}
-  <p class="note-text">„{note}“</p>
+{:else if note || (rpe !== null && !draft)}
+  <p class="details">
+    {#if rpe !== null && !draft}<span class="rpe-text">RPE {rpe}</span>{/if}
+    {#if note}<span class="note-text">„{note}“</span>{/if}
+  </p>
 {/if}
 
 <style>
@@ -174,13 +187,23 @@
   .note-btn.has-note {
     color: var(--accent-ink);
   }
-  .note-text,
+  .details,
   .unsaved {
     margin: -2px 0 0 30px;
     font-size: 14px;
     color: var(--muted);
   }
+  .details {
+    display: flex;
+    gap: 8px;
+  }
+  .rpe-text {
+    font-weight: 700;
+    white-space: nowrap;
+  }
   .note-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-style: italic;
   }
   .unsaved {

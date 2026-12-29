@@ -1,5 +1,6 @@
 import { VALUE_FIELDS, type Field, type SetLog, type SetValues } from "../types.ts";
 import { formatDuration } from "./numbers.ts";
+import { rpeSuffix } from "./rpe.ts";
 
 const kgFormat = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
 export const formatKg = (kg: number) => kgFormat.format(kg);
@@ -7,7 +8,7 @@ export const formatKg = (kg: number) => kgFormat.format(kg);
 // "KG" = bodyweight, the label the set rows use for an empty weight.
 const weightLabel = (kg: number | null) => (kg === null ? "KG" : `${formatKg(kg)} kg`);
 // What the text of a set is made of (stored or not).
-type SetContent = SetValues & { is_max: boolean };
+type SetContent = SetValues & { is_max: boolean; rpe?: number | null };
 const maxSuffix = (sets: SetContent[]) => (sets.some((s) => s.is_max) ? " MAX" : "");
 
 const valueFieldsOf = (fields: readonly Field[]) => fields.filter((f) => VALUE_FIELDS.includes(f));
@@ -27,7 +28,7 @@ function fieldValue(set: SetValues, field: Field): number | null {
 }
 
 export function formatSet(set: SetContent, fields: readonly Field[]): string {
-  return formatSetValue(set, fields) + maxSuffix([set]);
+  return formatSetValue(set, fields) + maxSuffix([set]) + rpeSuffix([set]);
 }
 
 // A set with only reps reads "100 kg × 5" (KG = bodyweight), also when the exercise has more fields; everything else
@@ -72,7 +73,7 @@ export function summarize(sets: SetLog[], fields: readonly Field[]): string {
   } else {
     text = `${sets.length} Sätze · bis ${best(sets, fields)}`;
   }
-  return text + maxSuffix(sets);
+  return text + maxSuffix(sets) + rpeSuffix(sets);
 }
 
 // The top of mixed sets: the heaviest weight, else the largest value of the first value field.

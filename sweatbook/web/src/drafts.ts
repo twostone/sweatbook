@@ -9,7 +9,7 @@ export { draftInput, type DraftRow } from "./logic/set-row.ts";
 
 const key = (be: SessionExercise) => `row:draft:${be.id}`;
 
-export const freshDraft = (be: SessionExercise): DraftRow => ({ ...rowFromValues(draftFor(be)), is_max: false, note: "" });
+export const freshDraft = (be: SessionExercise): DraftRow => ({ ...rowFromValues(draftFor(be)), is_max: false, rpe: null, note: "" });
 export const initialDraft = (be: SessionExercise): DraftRow => restoreRow(load<Partial<DraftRow>>(key(be)), freshDraft(be));
 export const keepDraft = (be: SessionExercise, draft: DraftRow) => save(key(be), draft);
 export const dropDraft = (be: SessionExercise) => remove(key(be));

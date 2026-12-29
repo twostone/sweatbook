@@ -107,6 +107,7 @@
       label="{who} nächster Satz"
       bind:text={() => draft!, (t) => (draft = { ...draft!, ...t })}
       bind:isMax={() => draft!.is_max, (v) => (draft = { ...draft!, is_max: v })}
+      bind:rpe={() => draft!.rpe, (v) => (draft = { ...draft!, rpe: v })}
       bind:note={() => draft!.note, (v) => (draft = { ...draft!, note: v })}
       draft
       due={highlight}

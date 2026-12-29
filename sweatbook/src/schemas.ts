@@ -40,12 +40,16 @@ export const exercisePatch = z.object({
 
 // weight_kg null = bodyweight. Which fields a set needs depends on the exercise and is checked in data/sets.ts.
 export const MAX_DISTANCE_M = 1_000_000;
+// RPE as used for strength training: 10 = nothing left, 8 = two more reps possible, 6 = easy. Lower values say nothing more.
+export const MIN_RPE = 6;
+export const MAX_RPE = 10;
 export const setFields = {
   weight_kg: z.number().min(0).max(1000).nullable().optional(),
   reps: z.number().int().min(0).max(1000).nullable().optional(),
   duration_s: z.number().int().min(0).max(86400).nullable().optional(),
   distance_m: z.number().int().min(0).max(MAX_DISTANCE_M).nullable().optional(),
   is_max: z.boolean().optional(),
+  rpe: z.number().int().min(MIN_RPE).max(MAX_RPE).nullable().optional(),
   note: optionalText(500),
 };
 // A new set may bring its id, made by the client: the same request again then finds the stored set (data/sets.ts).

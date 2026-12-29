@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { FIELDS } from "./data/exercises.ts";
 import { MUSCLES, PRIMARY_WEIGHT, SECONDARY_WEIGHT } from "./data/muscles.ts";
+import { MAX_RPE, MIN_RPE } from "./schemas.ts";
 
 // Shapes of the MCP tools, written for a model: described fields with units, names instead of IDs where a person would
 // use a name, compact answers. The HTTP API keeps its own shapes (schemas.ts); inputs are normalized in mcp.ts and then
@@ -29,6 +30,14 @@ const setValues = {
   duration_s: z.number().int().min(0).max(86400).nullable().optional().describe("Duration in seconds"),
   distance_m: z.number().int().min(0).max(1_000_000).nullable().optional().describe("Distance in whole metres"),
   is_max: z.boolean().optional().describe("The set was taken to failure / as many as possible"),
+  rpe: z
+    .number()
+    .int()
+    .min(MIN_RPE)
+    .max(MAX_RPE)
+    .nullable()
+    .optional()
+    .describe("How hard the set felt (RPE): 6 easy, 7 three more reps possible, 8 two more, 9 one more, 10 nothing left. Only what the user said, never guessed; null clears it."),
   note: z.string().max(500).nullable().optional().describe("Note on the set. An empty string clears it."),
 };
 const SETS_PER_CALL = 20;
@@ -74,6 +83,7 @@ export const setView = z.object({
   duration_s: maybeNum,
   distance_m: maybeNum,
   is_max: z.boolean(),
+  rpe: maybeNum.describe("How hard it felt, 6 (easy) to 10 (nothing left); null = not rated, which does not mean medium"),
   note: maybeText,
 });
 export const exerciseView = z.object({

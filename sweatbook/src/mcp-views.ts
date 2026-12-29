@@ -16,15 +16,15 @@ const num = (n: number) => String(Math.round(n * 100) / 100);
 const rangeText = ([min, max]: Range) => (min === max ? num(min) : `${num(min)}–${num(max)}`);
 
 // "100 kg" for added weight, nothing for bodyweight; reps, distance and time as they are.
-function setText(s: Pick<SetLog, "weight_kg" | "reps" | "distance_m" | "duration_s" | "is_max">): string {
+function setText(s: Pick<SetLog, "weight_kg" | "reps" | "distance_m" | "duration_s" | "is_max" | "rpe">): string {
   const value = [s.reps !== null ? num(s.reps) : null, s.distance_m !== null ? `${num(s.distance_m)} m` : null, s.duration_s !== null ? `${num(s.duration_s)} s` : null]
     .filter((v) => v !== null)
     .join(" ");
-  return `${value}${s.weight_kg !== null ? ` @ ${num(s.weight_kg)} kg` : ""}${s.is_max ? " (max)" : ""}`;
+  return `${value}${s.weight_kg !== null ? ` @ ${num(s.weight_kg)} kg` : ""}${s.is_max ? " (max)" : ""}${s.rpe !== null ? ` RPE ${s.rpe}` : ""}`;
 }
 
-// Neighbouring equal sets are counted: "3×5 @ 100 kg, 1×4 @ 100 kg".
-export function summarizeSets(sets: Pick<SetLog, "weight_kg" | "reps" | "distance_m" | "duration_s" | "is_max">[]): string {
+// Neighbouring equal sets are counted: "3×5 @ 100 kg, 1×4 @ 100 kg"; a different RPE makes them different.
+export function summarizeSets(sets: Pick<SetLog, "weight_kg" | "reps" | "distance_m" | "duration_s" | "is_max" | "rpe">[]): string {
   if (sets.length === 0) return "no sets";
   const groups: { text: string; n: number }[] = [];
   for (const s of sets) {
@@ -64,7 +64,7 @@ export function planText(item: PlanItem, load = ownLoad(item)): string {
 // A 1RM is just a weight; a best is a set ("58 @ 45 kg", "74 s").
 const testText = (t: Pick<ExerciseTest, "kind" | "weight_kg" | "reps" | "distance_m" | "duration_s">) => {
   const hasValue = t.reps !== null || t.distance_m !== null || t.duration_s !== null;
-  const result = hasValue || t.weight_kg === null ? setText({ ...t, is_max: false }) : `${num(t.weight_kg)} kg`;
+  const result = hasValue || t.weight_kg === null ? setText({ ...t, is_max: false, rpe: null }) : `${num(t.weight_kg)} kg`;
   return `${t.kind === "one_rm" ? "1RM" : "best"} ${result}`;
 };
 
@@ -75,6 +75,7 @@ export const setView = (s: SetLog): View<typeof schemas.setView> => ({
   duration_s: s.duration_s,
   distance_m: s.distance_m,
   is_max: s.is_max,
+  rpe: s.rpe,
   note: s.note,
 });
 

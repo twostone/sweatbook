@@ -60,12 +60,13 @@ export type SetLog = {
   duration_s: number | null;
   distance_m: number | null;
   is_max: boolean;
+  rpe: number | null; // how hard it felt, null = not rated
   note: string | null;
   logged_at: string;
 };
 // The numbers of a set, as typed or copied: what a draft row and the quick entry produce.
 export type SetValues = { weight_kg: number | null; reps: number | null; duration_s: number | null; distance_m: number | null };
-export type SetInput = Partial<SetValues> & { is_max?: boolean; note?: string | null };
+export type SetInput = Partial<SetValues> & { is_max?: boolean; rpe?: number | null; note?: string | null };
 // A new set with an id made here: sending it again finds the stored set instead of creating another one.
 export type NewSet = SetInput & { id: string };
 

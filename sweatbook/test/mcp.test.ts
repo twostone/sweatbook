@@ -126,6 +126,10 @@ test("mcp: tools act as the token's user, exercises by name, answers are compact
   assert.equal(logged.exercises[0].summary, "3×5 @ 100 kg, 1×4 @ 100 kg");
   assert.equal(logged.exercises[0].sets.length, 4);
   assert.equal((await call(a, "get_session", { session_id: logged.id })).data.exercises[0].sets.length, 4);
+  const rated = logged.exercises[0].sets[3];
+  assert.equal(rated.rpe, null);
+  await call(a, "update_set", { set_id: rated.id, rpe: 9 });
+  assert.match((await call(a, "get_session", { session_id: logged.id })).data.exercises[0].summary, /1×4 @ 100 kg RPE 9$/);
   assert.equal((await call(a, "get_exercise", { exercise: exercise.id })).data.name, "Kniebeuge");
 
   const today = (await call(a, "get_today")).data;

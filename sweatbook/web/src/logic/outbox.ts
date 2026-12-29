@@ -5,7 +5,7 @@ import { formatSet } from "./format.ts";
 // The changes to sets that the server has not confirmed yet, oldest first. What is shown is always the server's
 // session with these on top (applyOperations). Sets get their id here, so sending one twice stores it once.
 
-export type QueuedSet = SetValues & { id: string; is_max: boolean; note: string | null };
+export type QueuedSet = SetValues & { id: string; is_max: boolean; rpe: number | null; note: string | null };
 type ExerciseRef = { id: string; name: string }; // id: the block exercise; the name is for messages
 type Base = { id: string; sessionId: string };
 export type AddSets = Base & { kind: "add-sets"; exercise: ExerciseRef; sets: QueuedSet[]; queuedAt: string };
@@ -29,6 +29,7 @@ const queuedSet = (id: string, input: SetInput): QueuedSet => ({
   duration_s: input.duration_s ?? null,
   distance_m: input.distance_m ?? null,
   is_max: input.is_max ?? false,
+  rpe: input.rpe ?? null,
   note: input.note ?? null,
 });
 const exerciseRef = (be: SessionExercise): ExerciseRef => ({ id: be.id, name: be.exercise.name });

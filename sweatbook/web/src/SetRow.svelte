@@ -42,10 +42,13 @@
     ondelete?: () => void;
   } = $props();
 
-  let detailsOpen = $state(false); // the note, and on a logged set its RPE and "delete"
+  // What is unfolded below the row: the RPE steps, or the rarely used rest (MAX, note, "delete").
+  let open = $state<"rpe" | "details" | null>(null);
+  const toggle = (part: "rpe" | "details") => (open = open === part ? null : part);
   const fields = $derived(rowFields(exerciseFields));
   function pickRpe(value: number | null) {
     rpe = value;
+    open = null;
     onchange();
   }
   const placeholder: Record<RowField, string> = { kg: "KG", reps: "–", dist: "m", time: "0:00" };
@@ -76,34 +79,42 @@
   {/each}
   <button
     type="button"
-    class="max"
-    aria-pressed={isMax}
-    aria-label="{label} als Max-Satz"
-    onclick={() => {
-      isMax = !isMax;
-      onchange();
-    }}>MAX</button
+    class="toggle rpe"
+    class:rated={rpe !== null}
+    aria-expanded={open === "rpe"}
+    aria-label="{label} RPE {rpe ?? 'nicht bewertet'}"
+    onclick={() => toggle("rpe")}>{rpe ?? "–"}</button
   >
-  <button type="button" class="icon-btn note-btn" class:has-note={note} aria-expanded={detailsOpen} aria-label="{draft ? 'Notiz' : 'RPE und Notiz'} zu {label}" onclick={() => (detailsOpen = !detailsOpen)}>
+  <button type="button" class="icon-btn note-btn" class:has-note={note || isMax} aria-expanded={open === "details"} aria-label="MAX und Notiz zu {label}" onclick={() => toggle("details")}>
     <Icon name="note" size={20} />
   </button>
 </div>
 {#if unsaved}
   <p class="unsaved">Nicht gespeichert. <button type="button" class="link-btn" onclick={onchange}>Speichern</button></p>
 {/if}
-{#if draft || detailsOpen}
+{#if open === "rpe"}
   <RpePicker value={rpe} {label} onpick={pickRpe} />
 {/if}
-{#if detailsOpen}
+{#if open === "details"}
   <div class="note-edit">
+    <button
+      type="button"
+      class="toggle max"
+      aria-pressed={isMax}
+      aria-label="{label} als Max-Satz"
+      onclick={() => {
+        isMax = !isMax;
+        onchange();
+      }}>MAX</button
+    >
     <input class="field" aria-label="Notiz zu {label}" placeholder="Notiz, z. B. Assistenz" bind:value={note} {oninput} {onchange} />
     {#if ondelete}
       <button type="button" class="btn danger" onclick={ondelete}>Satz löschen</button>
     {/if}
   </div>
-{:else if note || (rpe !== null && !draft)}
+{:else if isMax || note}
   <p class="details">
-    {#if rpe !== null && !draft}<span class="rpe-text">RPE {rpe}</span>{/if}
+    {#if isMax}<span class="max-text">MAX</span>{/if}
     {#if note}<span class="note-text">„{note}“</span>{/if}
   </p>
 {/if}
@@ -166,7 +177,7 @@
   .num.invalid {
     border: 2px solid var(--danger);
   }
-  .max {
+  .toggle {
     height: var(--field-h);
     border: 1.5px solid var(--line-strong);
     border-radius: var(--radius-field);
@@ -175,6 +186,20 @@
     font: 800 15px var(--display);
     letter-spacing: 0.06em;
   }
+  .rpe {
+    padding: 0;
+    font-size: 24px;
+  }
+  .max {
+    flex: none;
+    width: 56px;
+    height: auto;
+    min-height: var(--tap);
+  }
+  .rpe[aria-expanded="true"] {
+    border-color: var(--accent-ink);
+  }
+  .rpe.rated,
   .max[aria-pressed="true"] {
     background: var(--accent);
     border-color: var(--accent-ink);
@@ -197,7 +222,7 @@
     display: flex;
     gap: 8px;
   }
-  .rpe-text {
+  .max-text {
     font-weight: 700;
     white-space: nowrap;
   }
@@ -213,6 +238,11 @@
   .note-edit {
     margin-left: 30px;
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
+  }
+  .note-edit .field {
+    flex: 1 1 160px; /* room to read a note: "Satz löschen" wraps below on a phone */
+    min-width: 0;
   }
 </style>

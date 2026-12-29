@@ -85,8 +85,8 @@ set_log         Satz: weight_kg (null = Körpergewicht), reps, duration_s, dista
 - **Ein eingetragener Satz ist erledigt.** Ein Häkchen gibt es erst mit geplanten Sätzen (Phase 2).
 - **RPE je Satz** (wie schwer er sich anfühlte): 6 leicht, 7/8/9 = noch 3/2/1 Wdh. möglich, 10 maximal. Ohne Angabe bleibt `rpe`
   leer; das heißt „nicht bewertet“, nicht „mittel“, Auswertungen lassen solche Sätze aus. Unabhängig von `is_max`. Die Spalte erlaubt 1–10, die
-  API nur 6–10 (`MIN_RPE`/`MAX_RPE` in `schemas.ts`, gespiegelt in `web/src/logic/rpe.ts`). Die Auswahl steht an der nächsten Satzzeile
-  immer offen, bei eingetragenen Sätzen hinter dem Notiz-Knopf.
+  API nur 6–10 (`MIN_RPE`/`MAX_RPE` in `schemas.ts`, gespiegelt in `web/src/logic/rpe.ts`). Die Satzzeile zeigt die RPE als
+  Knopf, der die Stufen aufklappt; das seltenere MAX steht mit Notiz und Löschen hinter dem Notiz-Knopf.
 - **Die Übung bestimmt die Satzfelder** (`has_weight`, `has_reps`, `has_distance`, `has_duration`; API `fields`,
   `checkSet` in `data/sets.ts`): ein Satz hat nur diese Felder, `weight_kg` darf leer bleiben (= Körpergewicht bzw. ohne
   Zusatzlast; ein Wert ist Zusatzgewicht, nie negativ, Assistenz über die Notiz), von den übrigen muss mindestens eines

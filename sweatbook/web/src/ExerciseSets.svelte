@@ -95,7 +95,7 @@
   <div class="heads set-grid" style:--fields={fields.length} aria-hidden="true">
     <span></span>
     {#each headings(fields) as h (h)}<span>{h}</span>{/each}
-    <span>Max</span><span></span>
+    <span>RPE</span><span></span>
   </div>
   {#each be.sets as set, i (set.id)}
     <LoggedSet {set} {be} unsent={unsentIds.has(set.id)} index={i + 1} label="{tag ? `${tag} ` : ''}Satz {i + 1}" />

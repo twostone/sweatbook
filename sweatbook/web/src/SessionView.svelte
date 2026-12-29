@@ -12,12 +12,12 @@
   import { app, changeSession, finishSession, openSheet } from "./store.svelte";
   import type { SessionBlock, SessionTree } from "./types";
 
-  // The overview of one session, live or done: a card per block, "Weiter" to the block being worked on.
+  // The overview of one session, live or done: a card per block, "Weiter" to the block to go on with.
   let { session }: { session: SessionTree } = $props();
 
   let reordering = $state(false);
-  const target = $derived(overviewTarget(session.blocks));
   const ended = $derived(session.ended_at !== null);
+  const target = $derived(overviewTarget(session.blocks, ended));
   const done = $derived(doneCount(session.blocks, ended));
   // Derived here, not taken from the server: sets answer with themselves only and land in this tree.
   const muscles = $derived(sessionMuscles(session.blocks));

@@ -42,13 +42,10 @@
     ondelete?: () => void;
   } = $props();
 
-  // What is unfolded below the row: the RPE steps, or the rarely used rest (MAX, note, "delete").
-  let open = $state<"rpe" | "details" | null>(null);
-  const toggle = (part: "rpe" | "details") => (open = open === part ? null : part);
+  let detailsOpen = $state(false); // the rarely used rest: MAX, note, "delete"
   const fields = $derived(rowFields(exerciseFields));
   function pickRpe(value: number | null) {
     rpe = value;
-    open = null;
     onchange();
   }
   const placeholder: Record<RowField, string> = { kg: "KG", reps: "–", dist: "m", time: "0:00" };
@@ -77,29 +74,19 @@
       onchange={onchange}
     />
   {/each}
-  <button
-    type="button"
-    class="toggle rpe"
-    class:rated={rpe !== null}
-    aria-expanded={open === "rpe"}
-    aria-label="{label} RPE {rpe ?? 'nicht bewertet'}"
-    onclick={() => toggle("rpe")}>{rpe ?? "–"}</button
-  >
-  <button type="button" class="icon-btn note-btn" class:has-note={note || isMax} aria-expanded={open === "details"} aria-label="MAX und Notiz zu {label}" onclick={() => toggle("details")}>
+  <RpePicker value={rpe} {label} inReps={exerciseFields.includes("reps")} onpick={pickRpe} />
+  <button type="button" class="icon-btn note-btn" class:has-note={note || isMax} aria-expanded={detailsOpen} aria-label="MAX und Notiz zu {label}" onclick={() => (detailsOpen = !detailsOpen)}>
     <Icon name="note" size={20} />
   </button>
 </div>
 {#if unsaved}
   <p class="unsaved">Nicht gespeichert. <button type="button" class="link-btn" onclick={onchange}>Speichern</button></p>
 {/if}
-{#if open === "rpe"}
-  <RpePicker value={rpe} {label} onpick={pickRpe} />
-{/if}
-{#if open === "details"}
+{#if detailsOpen}
   <div class="note-edit">
     <button
       type="button"
-      class="toggle max"
+      class="max"
       aria-pressed={isMax}
       aria-label="{label} als Max-Satz"
       onclick={() => {
@@ -177,8 +164,10 @@
   .num.invalid {
     border: 2px solid var(--danger);
   }
-  .toggle {
-    height: var(--field-h);
+  .max {
+    flex: none;
+    width: 56px;
+    min-height: var(--tap);
     border: 1.5px solid var(--line-strong);
     border-radius: var(--radius-field);
     background: transparent;
@@ -186,20 +175,6 @@
     font: 800 15px var(--display);
     letter-spacing: 0.06em;
   }
-  .rpe {
-    padding: 0;
-    font-size: 24px;
-  }
-  .max {
-    flex: none;
-    width: 56px;
-    height: auto;
-    min-height: var(--tap);
-  }
-  .rpe[aria-expanded="true"] {
-    border-color: var(--accent-ink);
-  }
-  .rpe.rated,
   .max[aria-pressed="true"] {
     background: var(--accent);
     border-color: var(--accent-ink);

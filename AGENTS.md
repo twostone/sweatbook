@@ -135,6 +135,11 @@ set_log         Satz: weight_kg (null = Körpergewicht), reps, duration_s, dista
   `fields` und optional `muscles` angelegt (gefundene bleiben, wie sie sind); `start_week` setzt frühere Einheiten auf übersprungen mit „vor der App“. Fehler nennen die Stelle
   („week 2 A, line 2: …“). Echte Plandateien enthalten Testwerte und kommen nie ins (öffentliche) Repository; dort liegt
   nur das Beispiel mit erfundenen Werten.
+- **Wochen importieren** (`importWeeks` in `data/import.ts`, nur als MCP-Tool `import_weeks`, bewusst ohne API-Route und
+  Oberfläche): Jede Woche der Eingabe ersetzt die mit ihrer Nummer oder kommt dazu, alle anderen bleiben; alles oder nichts,
+  `dry_run` meldet nur. Einheiten werden über das Label zugeordnet und behalten ihre ID (Skips aller Nutzer bleiben), fehlende
+  fallen weg. Hängt ein Training irgendeines Nutzers daran (auch ohne Sätze oder geerbt), bleibt die Einheit unverändert und
+  wird als `kept` gemeldet. Erlaubt für alle, die den Plan bearbeiten dürfen; kein Rückgängig.
 - **Abschnitte:** Ein Abschnitt hat nur Namen und Notiz; seine Reihenfolge folgt der Wochennummer, die Wochen eines Abschnitts müssen nicht
   zusammenhängen (die Oberfläche zeigt benachbarte Wochen als Cluster). Ein Abschnitt ohne Wochen verschwindet mit seiner letzten
   Woche (`pruneEmptyPhases`). `program_week.phase` (Text, vor Migration 5) wird nicht mehr gelesen und fällt in einer späteren Migration weg.

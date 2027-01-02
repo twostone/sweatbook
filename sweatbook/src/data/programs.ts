@@ -93,7 +93,8 @@ const PROGRAM_SELECT = `
 // PROGRAM_SELECT takes the user id three times (membership, readable source, membership of the source).
 const who = (userId: string): [string, string, string] => [userId, userId, userId];
 
-function programRow(db: Db, userId: string, id: string): ProgramRow {
+// Throws the 404 when the user may not work with the program.
+export function programRow(db: Db, userId: string, id: string): ProgramRow {
   const row = db.prepare(`${PROGRAM_SELECT} WHERE p.id = ? AND ${ACCESS}`).get(...who(userId), id, userId, userId) as ProgramRow | undefined;
   if (!row) throw new NotFoundError("program");
   return row;
@@ -447,7 +448,7 @@ export function resolvePhase(db: Db, programId: string, name: string | null): st
 }
 
 // A phase without weeks has nothing to show, so it goes with its last week.
-function pruneEmptyPhases(db: Db, programId: string): void {
+export function pruneEmptyPhases(db: Db, programId: string): void {
   db.prepare("DELETE FROM program_phase WHERE program_id = ? AND NOT EXISTS (SELECT 1 FROM program_week w WHERE w.phase_id = program_phase.id)").run(programId);
 }
 

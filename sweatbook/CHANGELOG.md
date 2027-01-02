@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/twostone/sweatbook/compare/v1.19.0...v1.20.0) (2027-01-02)
+
+
+### Neu
+
+* Wochen in ein bestehendes Programm importieren ([#93](https://github.com/twostone/sweatbook/issues/93)) ([0e466ea](https://github.com/twostone/sweatbook/commit/0e466eaf1dbf119e939707eee4fbb93f3e313bda))
+
 ## [1.19.0](https://github.com/twostone/sweatbook/compare/v1.18.0...v1.19.0) (2026-12-29)
 
 

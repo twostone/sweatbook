@@ -252,4 +252,26 @@ export const importView = z.object({
   program: programListItem.extend({ weeks: z.number(), planned_sessions: z.number() }),
   new_exercises: z.array(text).describe("Exercises the import creates in the catalog"),
 });
+const lineCount = z.number().describe("Plan lines");
+export const importWeeksView = z.object({
+  dry_run: z.boolean(),
+  program: programListItem,
+  weeks: z.array(
+    z.object({
+      number: z.number(),
+      action: z.enum(["created", "replaced"]),
+      sessions: z.array(
+        z.object({
+          label: text,
+          action: z
+            .enum(["created", "replaced", "removed", "kept"])
+            .describe("kept: a participant already has a training from it, so it stays as it was and the new lines were NOT applied"),
+          lines_before: lineCount,
+          lines_after: lineCount,
+        }),
+      ),
+    }),
+  ),
+  new_exercises: z.array(text).describe("Exercises the import creates in the catalog"),
+});
 export const okView = z.object({ ok: z.literal(true) });

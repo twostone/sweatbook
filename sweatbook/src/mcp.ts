@@ -4,7 +4,7 @@ import type { Db } from "./db.ts";
 import { addBlock, addExerciseToBlock, addRound, deleteBlock, removeBlockExercise, setBlockOrder, updateBlockExercise } from "./data/blocks.ts";
 import { ConflictError, ForbiddenError, InvalidError, nameKey, NotFoundError } from "./data/common.ts";
 import { createExercise, deleteExercise, getExercise, listExercises, resolveExercise, updateExercise } from "./data/exercises.ts";
-import { importProgram } from "./data/import.ts";
+import { importProgram, importWeeks } from "./data/import.ts";
 import { logSets } from "./data/log.ts";
 import {
   addPlanItem,
@@ -357,6 +357,24 @@ export function createMcpServer(db: Db, who: { userId: string; scope: TokenScope
     },
     write,
   );
+  tool(
+    "import_weeks",
+    "Replace or add whole weeks of an existing program in one call, all or nothing (the format of import_program). Each week given replaces the week with its number completely, section and deload flag included; other weeks stay. " +
+      "Planned sessions are matched by label; ones missing from the new week are removed. One a participant already has a training from is kept unchanged and reported as kept. " +
+      "There is no undo and it changes the plan for every participant: run dry_run first and show the result.",
+    {
+      program_id: m.uuid("program"),
+      dry_run: z.boolean().optional().describe("Only check and report, change nothing"),
+      exercises: s.importBody.shape.file.shape.exercises.describe("The exercises the weeks use, each under a key; found by name or alias, missing ones are created"),
+      weeks: s.importBody.shape.file.shape.weeks.describe("The complete new weeks; lines name exercises by key"),
+    },
+    m.importWeeksView,
+    ({ program_id, dry_run, ...file }) => {
+      const result = importWeeks(db, uid, program_id, file, dry_run);
+      return { dry_run: dry_run === true, program: v.programListItem(result.program), weeks: result.weeks, new_exercises: result.new_exercises };
+    },
+    destroy,
+  );
   tool("create_program", "Create an empty program.", { name: z.string().trim().min(1).max(80).describe("Name of the program"), start_date: m.isoDay.describe("Monday of week 1") }, m.programView, (a) =>
     v.programView(createProgram(db, uid, s.programBody.parse(a))), write);
   tool(
@@ -566,6 +584,7 @@ export function createMcpServer(db: Db, who: { userId: string; scope: TokenScope
         `Adjust my training plan: ${request}\n` +
           (program_id ? `Program ID: ${program_id}. ` : "Use list_programs to find the program and ask me if it is unclear. ") +
           "Read it with get_program, propose the exact changes as a short list, and apply them with the plan tools only after I confirm. " +
+          "For whole weeks use import_weeks, with dry_run first. " +
           "Applying changes needs a write token; if the plan tools are missing, say so. Answer in my language.",
       ),
   );
